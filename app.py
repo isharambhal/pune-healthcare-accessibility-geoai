@@ -1,8 +1,8 @@
-"""Pune Municipal Corporation (PMC) - Urban Healthcare Intelligence Platform.
+"""Pune Municipal Corporation (PMC) - Dark-Mode Urban GeoAI Intelligence Platform.
 
 MSc Research Project by Isha Rambhal
-Visual System: Deep Teal (#0F4C5C), Mint (#A7F3D0), Sage Green (#6B9080),
-               Warm Cream (#FAF8F5), Soft Blue (#E0F2FE), Coral (#F97316).
+Visual System: Dark Slate (#0B131E), Deep Teal (#0F4C5C), Aqua (#14B8A6),
+               Mint (#34D399), Soft Blue (#38BDF8), Coral (#F97316).
 """
 
 from pathlib import Path
@@ -18,13 +18,13 @@ import streamlit.components.v1 as components
 from streamlit_folium import st_folium
 
 # -------------------------------------------------------------
-# PAGE CONFIG & SESSION STATE
+# PAGE CONFIG & SHAREABLE QUERY PARAMS
 # -------------------------------------------------------------
 st.set_page_config(
-    page_title="Pune Healthcare Intelligence • GeoAI DSS",
+    page_title="Pune Healthcare GeoAI • Urban Intelligence",
     page_icon="🏥",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 NAV_PAGES = [
@@ -37,8 +37,12 @@ NAV_PAGES = [
     "📖 Methodology & About",
 ]
 
+# Read shareable URL params (?page=...&ward=...)
+qp_page = st.query_params.get("page", None)
+qp_ward = st.query_params.get("ward", None)
+
 if "nav_page" not in st.session_state:
-    st.session_state.nav_page = NAV_PAGES[0]
+    st.session_state.nav_page = qp_page if qp_page in NAV_PAGES else NAV_PAGES[0]
 if "explored_wards" not in st.session_state:
     st.session_state.explored_wards = set()
 if "sim_runs" not in st.session_state:
@@ -46,10 +50,14 @@ if "sim_runs" not in st.session_state:
 if "quiz_best_score" not in st.session_state:
     st.session_state.quiz_best_score = 0
 if "selected_ward_map" not in st.session_state:
-    st.session_state.selected_ward_map = 25
+    st.session_state.selected_ward_map = int(qp_ward) if (qp_ward and str(qp_ward).isdigit()) else 25
+if "slide_idx" not in st.session_state:
+    st.session_state.slide_idx = 0
+if "tour_idx" not in st.session_state:
+    st.session_state.tour_idx = 0
 
 # -------------------------------------------------------------
-# URBAN INTELLIGENCE DESIGN SYSTEM & LIGHTWEIGHT ANIMATIONS
+# DARK-MODE GLASSMORPHIC DESIGN SYSTEM (NO SIDEBAR)
 # -------------------------------------------------------------
 st.markdown("""
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -58,92 +66,93 @@ st.markdown("""
 
 <style>
     :root {
+        --bg-dark: #0B131E;
+        --panel-dark: rgba(17, 30, 46, 0.78);
+        --teal: #14B8A6;
         --deep-teal: #0F4C5C;
-        --teal-mid: #1B6B7B;
-        --mint: #10B981;
-        --mint-soft: #D1FAE5;
-        --sage: #6B9080;
-        --cream: #FAF8F5;
-        --soft-blue: #E0F2FE;
+        --mint: #34D399;
+        --aqua: #38BDF8;
         --coral: #F97316;
-        --coral-rose: #FB7185;
-        --ink: #0F2933;
-        --muted: #475569;
+        --rose: #FB7185;
+        --text-light: #F1F5F9;
+        --text-muted: #94A3B8;
     }
 
-    @keyframes fadeInUp {
-        from { opacity: 0; transform: translateY(14px); }
-        to { opacity: 1; transform: translateY(0); }
+    /* Hide Sidebar Completely */
+    section[data-testid="stSidebar"],
+    [data-testid="collapsedControl"],
+    button[kind="headerNoPadding"] {
+        display: none !important;
+    }
+
+    @keyframes zoomInFade {
+        from { opacity: 0; transform: scale(0.96) translateY(10px); }
+        to { opacity: 1; transform: scale(1) translateY(0); }
     }
     @keyframes badgePop {
-        0% { transform: scale(0.95); opacity: 0.5; }
+        0% { transform: scale(0.94); opacity: 0.5; }
         60% { transform: scale(1.03); }
         100% { transform: scale(1); opacity: 1; }
     }
 
     .stApp {
-        background-color: var(--cream);
+        background-color: var(--bg-dark);
         background-image:
-            radial-gradient(at 8% 4%, rgba(167, 243, 208, 0.28) 0px, transparent 45%),
-            radial-gradient(at 92% 6%, rgba(224, 242, 254, 0.48) 0px, transparent 45%),
-            radial-gradient(at 50% 96%, rgba(107, 144, 128, 0.10) 0px, transparent 50%);
-        color: var(--ink);
+            radial-gradient(at 10% 5%, rgba(20, 184, 166, 0.16) 0px, transparent 45%),
+            radial-gradient(at 90% 8%, rgba(56, 189, 248, 0.14) 0px, transparent 45%),
+            radial-gradient(at 50% 95%, rgba(249, 115, 22, 0.08) 0px, transparent 50%);
+        color: var(--text-light);
         font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
     }
     h1, h2, h3, .hero-title {
         font-family: "Plus Jakarta Sans", "Inter", sans-serif !important;
-        color: var(--deep-teal);
+        color: #F8FAFC !important;
         letter-spacing: -0.02em;
     }
 
-    /* Glassmorphic Floating Navbar Container */
+    /* Sticky Glassmorphic Top Navbar */
     .glass-nav-wrap {
         position: sticky;
-        top: 0.5rem;
+        top: 0.4rem;
         z-index: 999;
-        background: rgba(255, 255, 255, 0.72);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
-        border: 1px solid rgba(15, 76, 92, 0.12);
+        background: rgba(15, 23, 42, 0.78);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(56, 189, 248, 0.22);
         border-radius: 16px;
         padding: 8px 14px;
         margin-bottom: 16px;
-        box-shadow: 0 8px 24px rgba(15, 76, 92, 0.08);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     }
 
-    section[data-testid="stSidebar"] {
-        background: linear-gradient(180deg, rgba(239, 246, 245, 0.95) 0%, rgba(224, 242, 254, 0.95) 100%) !important;
-        border-right: 1px solid #CBE4E0;
-    }
-
-    /* Hero Card with Subtle GeoAI Grid Overlay */
+    /* Hero Card */
     .hero-card {
         position: relative;
         overflow: hidden;
-        background: linear-gradient(135deg, #0F4C5C 0%, #1B6B7B 48%, #2A9D8F 100%);
-        color: #FFFFFF;
+        background: linear-gradient(135deg, #0F4C5C 0%, #115E59 50%, #0E7490 100%);
+        border: 1px solid rgba(52, 211, 153, 0.32);
         border-radius: 22px;
-        padding: 32px 36px;
+        padding: 30px 34px;
         margin-bottom: 18px;
-        box-shadow: 0 18px 38px rgba(15, 76, 92, 0.20);
-        animation: fadeInUp 0.55s ease-out both;
+        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.38);
+        animation: zoomInFade 0.55s ease-out both;
     }
     .hero-card::after {
-        content: "18.5204° N  •  73.8567° E  •  GEOAI URBAN ENGINE";
+        content: "18.5204° N • 73.8567° E • PUNE GEOAI ENGINE";
         position: absolute;
         right: 24px;
-        bottom: 16px;
+        bottom: 14px;
         font-size: 0.70rem;
         font-weight: 700;
         letter-spacing: 0.12em;
-        color: rgba(209, 250, 229, 0.55);
+        color: rgba(167, 243, 208, 0.65);
     }
     .hero-pill {
         display: inline-block;
-        background: rgba(167, 243, 208, 0.22);
-        border: 1px solid rgba(167, 243, 208, 0.55);
-        color: #D1FAE5;
-        font-size: 0.78rem;
+        background: rgba(20, 184, 166, 0.25);
+        border: 1px solid rgba(52, 211, 153, 0.55);
+        color: #A7F3D0;
+        font-size: 0.76rem;
         font-weight: 700;
         padding: 4px 12px;
         border-radius: 999px;
@@ -151,121 +160,104 @@ st.markdown("""
         text-transform: uppercase;
         letter-spacing: 0.05em;
     }
-    .hero-title {
-        color: #FFFFFF !important;
-        font-size: 2.05rem;
-        font-weight: 800;
-        line-height: 1.2;
-        margin-bottom: 8px;
-    }
-    .hero-subtitle {
-        color: #E0F2FE;
-        font-size: 1.02rem;
-        line-height: 1.55;
-        margin-bottom: 0;
+    .hero-title { font-size: 2.05rem; font-weight: 800; line-height: 1.2; margin-bottom: 8px; }
+    .hero-subtitle { color: #E0F2FE; font-size: 1.02rem; line-height: 1.55; margin-bottom: 0; }
+
+    /* Slideshow Card */
+    .slide-card {
+        background: rgba(17, 30, 46, 0.85);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(56, 189, 248, 0.28);
+        border-left: 5px solid var(--teal);
+        border-radius: 18px;
+        padding: 22px 26px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+        animation: zoomInFade 0.45s ease-out both;
     }
 
-    /* Metric & Content Cards */
+    /* Metric Cards */
     div[data-testid="stMetric"] {
-        background-color: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-top: 4px solid var(--deep-teal);
+        background: var(--panel-dark);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        border-top: 4px solid var(--teal);
         border-radius: 16px;
         padding: 14px 16px;
-        box-shadow: 0 4px 14px rgba(15, 76, 92, 0.05);
-        transition: transform 0.22s ease, box-shadow 0.22s ease;
-        animation: fadeInUp 0.45s ease-out both;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+        transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+        animation: zoomInFade 0.45s ease-out both;
     }
     div[data-testid="stMetric"]:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 12px 24px rgba(15, 76, 92, 0.12);
+        transform: translateY(-3px) scale(1.01);
+        border-color: rgba(52, 211, 153, 0.5);
+        box-shadow: 0 12px 28px rgba(20, 184, 166, 0.20);
     }
-    div[data-testid="stMetric"] label {
-        color: var(--muted) !important;
-        font-weight: 600;
-        font-size: 0.82rem;
-    }
-    div[data-testid="stMetric"] div[data-testid="stMetricValue"] {
-        color: var(--deep-teal) !important;
-        font-weight: 800;
-        font-size: 1.55rem;
-    }
+    div[data-testid="stMetric"] label { color: var(--text-muted) !important; font-weight: 600; font-size: 0.82rem; }
+    div[data-testid="stMetric"] div[data-testid="stMetricValue"] { color: #F8FAFC !important; font-weight: 800; font-size: 1.5rem; }
 
-    .info-card {
-        background: rgba(255, 255, 255, 0.78);
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
-        border: 1px solid rgba(255, 255, 255, 0.85);
+    .floating-panel {
+        background: rgba(17, 30, 46, 0.86);
+        backdrop-filter: blur(14px);
+        border: 1px solid rgba(20, 184, 166, 0.35);
         border-radius: 18px;
-        padding: 20px 22px;
-        box-shadow: 0 8px 24px rgba(15, 76, 92, 0.06);
-        transition: transform 0.22s ease, box-shadow 0.22s ease;
-        animation: fadeInUp 0.55s ease-out both;
+        padding: 18px 20px;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+        animation: zoomInFade 0.4s ease-out both;
     }
     .empty-state {
-        background: rgba(255, 255, 255, 0.82);
-        backdrop-filter: blur(10px);
-        border: 1px dashed #6B9080;
+        background: rgba(17, 30, 46, 0.78);
+        border: 1px dashed #38BDF8;
         border-radius: 18px;
         padding: 32px 24px;
         text-align: center;
         margin: 16px 0;
     }
-    .info-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 10px 24px rgba(15, 76, 92, 0.09);
-    }
-
     .badge-unlocked {
-        background: linear-gradient(135deg, #D1FAE5 0%, #E0F2FE 100%);
-        border: 1px solid #6EE7B7;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(56, 189, 248, 0.22) 100%);
+        border: 1px solid #34D399;
         border-radius: 16px;
         padding: 14px 16px;
         margin-bottom: 10px;
         animation: badgePop 0.45s ease-out both;
     }
     .badge-locked {
-        background: #F1F5F9;
-        border: 1px dashed #CBD5E1;
+        background: rgba(30, 41, 59, 0.55);
+        border: 1px dashed #475569;
         border-radius: 16px;
         padding: 14px 16px;
         margin-bottom: 10px;
-        opacity: 0.72;
+        opacity: 0.7;
     }
 
-    /* Buttons */
     .stButton>button {
-        background: linear-gradient(90deg, #0F4C5C 0%, #1B6B7B 100%);
+        background: linear-gradient(90deg, #0F4C5C 0%, #14B8A6 100%);
         color: #FFFFFF;
         border-radius: 12px;
-        border: none;
-        padding: 9px 20px;
+        border: 1px solid rgba(52, 211, 153, 0.35);
+        padding: 8px 16px;
         font-weight: 600;
-        box-shadow: 0 4px 12px rgba(15, 76, 92, 0.18);
-        transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
     }
     .stButton>button:hover {
         transform: translateY(-2px);
-        box-shadow: 0 8px 18px rgba(15, 76, 92, 0.24);
+        box-shadow: 0 8px 20px rgba(20, 184, 166, 0.30);
         color: #FFFFFF;
     }
 
     iframe {
         width: 100% !important;
-        border-radius: 16px;
-        border: 1px solid #CBD5E1;
+        border-radius: 18px;
+        border: 1px solid rgba(56, 189, 248, 0.25);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
     }
 
-    /* Mobile & Tablet Responsiveness */
     @media (max-width: 768px) {
-        .hero-card { padding: 20px 18px; border-radius: 16px; }
+        .hero-card { padding: 20px 18px; }
         .hero-title { font-size: 1.4rem; }
         .hero-subtitle { font-size: 0.9rem; }
         div[data-testid="stMetric"] { padding: 10px 12px; }
         div[data-testid="stMetric"] div[data-testid="stMetricValue"] { font-size: 1.25rem; }
     }
-
-    /* Reduced Motion Accessibility */
     @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
             animation-duration: 0.01ms !important;
@@ -283,7 +275,7 @@ PROJECT_DIR = Path(__file__).resolve().parent
 ACC_DIR = PROJECT_DIR / "data/processed/accessibility"
 
 
-@st.cache_data(show_spinner="Loading Pune geospatial intelligence layers...")
+@st.cache_data(show_spinner="Loading Pune GeoAI layers...")
 def load_data():
     """Load precomputed HAI, E2SFCA, 100m multimodal, MCLP, routes, and facility layers."""
     wards_gdf = gpd.read_file(ACC_DIR / "ward_healthcare_accessibility_index.gpkg")
@@ -337,74 +329,77 @@ badges_status = [
     ("🧪 Urban Planner", "Run a What-If planning scenario", st.session_state.sim_runs >= 1),
     ("🎓 GeoAI Scholar", "Score 4/5 or higher on the GeoAI Quiz", st.session_state.quiz_best_score >= 4),
 ]
-earned_count = sum(1 for _, _, ok in badges_status if ok)
 
 # -------------------------------------------------------------
-# SIDEBAR NAVIGATION
-# -------------------------------------------------------------
-with st.sidebar:
-    st.markdown("### 🏥 Pune Urban Health")
-    st.caption("GeoAI Accessibility Intelligence • PMC 2025")
-    st.divider()
-
-    selected_nav = st.radio(
-        "Navigate Platform",
-        NAV_PAGES,
-        index=NAV_PAGES.index(st.session_state.nav_page),
-    )
-    st.session_state.nav_page = selected_nav
-
-    st.divider()
-    st.markdown("#### 🧭 Explorer Passport")
-    explored_n = len(st.session_state.explored_wards)
-    st.progress(min(explored_n / 41.0, 1.0), text=f"{explored_n} / 41 Wards Explored")
-    st.caption(f"🏅 Badges Unlocked: **{earned_count} / {len(badges_status)}**")
-
-    st.divider()
-    st.caption("MSc GeoAI Research • Isha Rambhal")
-
-
-# -------------------------------------------------------------
-# FLOATING GLASSMORPHIC TOP NAVBAR
+# FLOATING STICKY TOP NAVBAR + FLOATING GEOAI ASSISTANT
 # -------------------------------------------------------------
 st.markdown('<div class="glass-nav-wrap">', unsafe_allow_html=True)
-nav_cols = st.columns(len(NAV_PAGES))
-SHORT_LABELS = ["🏠 Home", "🗺️ Ward Map", "🏥 Explorer", "📊 Dashboard", "🎮 Gamified", "🧪 Simulator", "📖 About"]
-for idx, (col, full_name, short_lbl) in enumerate(zip(nav_cols, NAV_PAGES, SHORT_LABELS)):
+nav_cols = st.columns([1, 1, 1, 1, 1, 1, 1, 1.15])
+SHORT_LABELS = ["🏠 Home", "🗺️ Big Map", "🏥 Explorer", "📊 Dashboard", "🎮 Gamified", "🧪 Simulator", "📖 About"]
+for idx, (col, full_name, short_lbl) in enumerate(zip(nav_cols[:-1], NAV_PAGES, SHORT_LABELS)):
     with col:
         btn_type = "primary" if st.session_state.nav_page == full_name else "secondary"
         if st.button(short_lbl, key=f"top_nav_{idx}", type=btn_type, width="stretch"):
             st.session_state.nav_page = full_name
+            st.query_params["page"] = full_name
             st.rerun()
+
+with nav_cols[-1]:
+    with st.popover("🤖 GeoAI Assistant", width="stretch"):
+        st.markdown("**Ask Pune GeoAI** *(grounded in verified results)*")
+        q_text = st.text_input("Ask about a ward or metric (e.g. `Ward 40`, `walking`, `MCLP`, `Moran`):", key="geoai_q")
+        if q_text:
+            ql = q_text.lower()
+            if "ward" in ql:
+                digits = [int(s) for s in ql.split() if s.isdigit()]
+                if digits and digits[0] in table_df["ward_id"].values:
+                    wr = table_df[table_df["ward_id"] == digits[0]].iloc[0]
+                    st.success(
+                        f"**Ward {digits[0]}:** HAI `{wr['HAI_score_100']:.1f}` (Rank #{int(wr['HAI_rank'])}), "
+                        f"E2SFCA `{wr.get('e2sfca_score_100', 0):.1f}`, Priority `{wr['priority_tier']}`, "
+                        f"Nearest Hospital `{wr['nearest_hospital_dist_km']:.2f} km` ({wr.get('nearest_hospital_name', 'N/A')})."
+                    )
+                else:
+                    st.info("Specify a ward number from `1` to `41` (e.g., `Ward 40`).")
+            elif "walk" in ql or "gap" in ql or "multimodal" in ql:
+                st.info("**100m Multimodal Result:** 100% of residents are within a 15-min drive of a hospital, but **30.82% (945,861)** live beyond a 15-min walk to a hospital and **21.87% (671,351)** beyond a 15-min walk to any primary care.")
+            elif "mclp" in ql or "opt" in ql or "site" in ql:
+                st.info("**MCLP Optimisation:** Top 10 optimal sites (led by Wards 41, 14, 40, 33) bring **+132,511 underserved residents (19.75%)** within a 15-min walk.")
+            elif "moran" in ql or "cluster" in ql or "hotspot" in ql:
+                st.info("**Spatial Statistics:** Global Moran's I = **0.4661** (p = 0.0010), revealing **7 central Hotspots** and **12 peripheral Coldspots**.")
+            else:
+                st.info("Try asking about `Ward 40`, `walking gap`, `MCLP`, or `Moran's I`.")
 st.markdown('</div>', unsafe_allow_html=True)
 selected_nav = st.session_state.nav_page
 
 
 def render_animated_kpis():
-    """Render lightweight HTML/JS count-up KPI cards with reduced-motion fallback."""
+    """Render dark-mode count-up KPI cards with reduced-motion fallback."""
     html = """
     <style>
-      .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; font-family: Inter, sans-serif; }
+      body { margin: 0; background: transparent; font-family: Inter, sans-serif; }
+      .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
       .kpi-box {
-        background: #FFFFFF; border: 1px solid #E2E8F0; border-top: 4px solid #0F4C5C;
-        border-radius: 16px; padding: 14px 16px; box-shadow: 0 4px 14px rgba(15,76,92,0.06);
+        background: rgba(17, 30, 46, 0.85); border: 1px solid rgba(56, 189, 248, 0.25);
+        border-top: 4px solid #14B8A6; border-radius: 16px; padding: 14px 16px;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
       }
       .kpi-box.coral { border-top-color: #F97316; }
-      .kpi-box.mint { border-top-color: #10B981; }
-      .kpi-lbl { font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 4px; }
-      .kpi-val { font-size: 24px; font-weight: 800; color: #0F4C5C; }
-      .kpi-box.coral .kpi-val { color: #EA580C; }
-      .kpi-sub { font-size: 11px; color: #64748B; margin-top: 2px; }
+      .kpi-box.mint { border-top-color: #34D399; }
+      .kpi-lbl { font-size: 12px; font-weight: 600; color: #94A3B8; margin-bottom: 4px; }
+      .kpi-val { font-size: 24px; font-weight: 800; color: #F8FAFC; }
+      .kpi-box.coral .kpi-val { color: #FB923C; }
+      .kpi-sub { font-size: 11px; color: #CBD5E1; margin-top: 2px; }
       @media (max-width: 768px) {
         .kpi-grid { grid-template-columns: repeat(2, 1fr); }
         .kpi-val { font-size: 20px; }
       }
     </style>
     <div class="kpi-grid">
-      <div class="kpi-box"><div class="kpi-lbl">Electoral Wards</div><div class="kpi-val" data-target="41" data-suffix="">41</div><div class="kpi-sub">PMC 2025 Boundary</div></div>
+      <div class="kpi-box"><div class="kpi-lbl">Electoral Wards</div><div class="kpi-val" data-target="41">41</div><div class="kpi-sub">PMC 2025 Boundary</div></div>
       <div class="kpi-box mint"><div class="kpi-lbl">100m Grid Population</div><div class="kpi-val" data-target="3.07" data-decimals="2" data-suffix="M">3.07M</div><div class="kpi-sub">50,390 WorldPop Cells</div></div>
       <div class="kpi-box"><div class="kpi-lbl">Primary Facilities</div><div class="kpi-val" data-target="1221" data-comma="1">1,221</div><div class="kpi-sub">Deduplicated OSM</div></div>
-      <div class="kpi-box coral"><div class="kpi-lbl">15-Min Walk Gap</div><div class="kpi-val" data-target="30.8" data-decimals="1" data-suffix="%">30.8%</div><div class="kpi-sub">945,861 beyond hospital walk</div></div>
+      <div class="kpi-box coral"><div class="kpi-lbl">15-Min Walk Gap</div><div class="kpi-val" data-target="30.8" data-decimals="1" data-suffix="%">30.8%</div><div class="kpi-sub">945,861 beyond hospital</div></div>
       <div class="kpi-box mint"><div class="kpi-lbl">MCLP Recovery (10 Sites)</div><div class="kpi-val" data-target="132511" data-comma="1" data-prefix="+">+132,511</div><div class="kpi-sub">Residents within 15m walk</div></div>
     </div>
     <script>
@@ -436,7 +431,7 @@ def render_animated_kpis():
 
 
 # =============================================================
-# 1. LANDING PAGE
+# 1. HOME (HERO + SLIDESHOW + BIG PREVIEW MAP)
 # =============================================================
 if selected_nav == "🏠 Home":
     st.markdown("""
@@ -445,7 +440,7 @@ if selected_nav == "🏠 Home":
         <div class="hero-title">Mapping Every Resident's Path to Care Across Pune</div>
         <div class="hero-subtitle">
             Combining <b>50,390 WorldPop 100 m population cells</b>, <b>41,350 road network nodes</b>,
-            <b>E2SFCA catchment modeling</b>, and <b>MCLP location optimisation</b> to uncover where healthcare is thriving—and where pedestrians are left behind.
+            <b>E2SFCA catchment modeling</b>, and <b>MCLP location optimisation</b> to uncover spatial healthcare equity.
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -454,11 +449,11 @@ if selected_nav == "🏠 Home":
 
     q1, q2, q3, _ = st.columns([1.2, 1.1, 1.1, 1.0])
     with q1:
-        if st.button("🗺️ Explore Pune Map →", type="primary"):
+        if st.button("🗺️ Open Full Interactive Map →", type="primary"):
             st.session_state.nav_page = "🗺️ Interactive Ward Map"
             st.rerun()
     with q2:
-        if st.button("🧪 Launch Simulator"):
+        if st.button("🧪 Launch Planning Simulator"):
             st.session_state.nav_page = "🧪 Planning Simulator"
             st.rerun()
     with q3:
@@ -467,85 +462,98 @@ if selected_nav == "🏠 Home":
             st.rerun()
 
     st.write("")
-    c_map, c_story = st.columns([1.25, 1])
 
-    with c_map:
-        st.subheader("📍 Live Pune Accessibility Overview (HAI 0–100)")
-        m_home = folium.Map(location=[18.5204, 73.8567], zoom_start=11, tiles="OpenStreetMap")
-        folium.GeoJson(
-            wards_gdf,
-            name="HAI Score",
-            style_function=lambda f: {
-                "fillColor": "#0F4C5C" if f["properties"]["HAI_score_100"] >= 75 else "#10B981" if f["properties"]["HAI_score_100"] >= 55 else "#6B9080" if f["properties"]["HAI_score_100"] >= 35 else "#F97316",
-                "color": "#FFFFFF",
-                "weight": 1.2,
-                "fillOpacity": 0.78,
-            },
-            highlight_function=lambda x: {"weight": 3, "color": "#0F4C5C", "fillOpacity": 0.9},
-            tooltip=folium.GeoJsonTooltip(
-                fields=["ward_id", "HAI_score_100", "priority_tier", "pct_pop_within_15m_walk_prim"],
-                aliases=["Ward:", "HAI Score:", "Priority:", "15m Walk Primary (%):"],
-            ),
+    # Interactive Insights Slideshow
+    SLIDES = [
+        ("🚗 vs. 🚶 Multimodal Reality", "100% of Pune residents live within a 15-minute drive of a hospital, yet 30.82% (945,861 people) live beyond a 15-minute walk."),
+        ("🔬 Spatial Clustering (Moran's I = 0.4661)", "Statistically significant clustering (p = 0.0010): 7 central core Hotspots enjoy dense healthcare, while 12 outer-ring wards form Coldspots."),
+        ("🏥 Cross-Boundary Catchments (E2SFCA)", "Enhanced 2SFCA (r = 0.7141 vs. HAI) reveals how central wards like Ward 7 benefit from adjacent facilities within a 30-min drive."),
+        ("🎯 MCLP Location Optimisation", "Building just 10 optimal primary care hubs (led by Wards 41, 14, 40, 33) restores 15-minute pedestrian access to +132,511 residents."),
+    ]
+    s_prev, s_body, s_next = st.columns([0.5, 5.0, 0.5])
+    with s_prev:
+        if st.button("◀", key="slide_prev"):
+            st.session_state.slide_idx = (st.session_state.slide_idx - 1) % len(SLIDES)
+    with s_body:
+        s_title, s_desc = SLIDES[st.session_state.slide_idx]
+        st.markdown(
+            f'<div class="slide-card"><small style="color:#38BDF8;font-weight:700;">GEOAI INSIGHT SLIDE {st.session_state.slide_idx + 1} / {len(SLIDES)}</small>'
+            f'<h4 style="margin:4px 0 6px 0;color:#F8FAFC;">{s_title}</h4>'
+            f'<p style="margin:0;color:#CBD5E1;">{s_desc}</p></div>',
+            unsafe_allow_html=True,
+        )
+    with s_next:
+        if st.button("▶", key="slide_next"):
+            st.session_state.slide_idx = (st.session_state.slide_idx + 1) % len(SLIDES)
+
+    st.write("")
+    st.subheader("📍 Live Pune Accessibility Map (HAI 0–100)")
+    m_home = folium.Map(location=[18.5204, 73.8567], zoom_start=12, tiles="OpenStreetMap")
+    folium.GeoJson(
+        wards_gdf,
+        name="HAI Score",
+        style_function=lambda f: {
+            "fillColor": "#14B8A6" if f["properties"]["HAI_score_100"] >= 75 else "#34D399" if f["properties"]["HAI_score_100"] >= 55 else "#38BDF8" if f["properties"]["HAI_score_100"] >= 35 else "#F97316",
+            "color": "#0B131E",
+            "weight": 1.3,
+            "fillOpacity": 0.78,
+        },
+        highlight_function=lambda x: {"weight": 3.5, "color": "#FFFFFF", "fillOpacity": 0.92},
+        tooltip=folium.GeoJsonTooltip(
+            fields=["ward_id", "HAI_score_100", "priority_tier", "pct_pop_within_15m_walk_prim"],
+            aliases=["Ward:", "HAI Score:", "Priority:", "15m Walk Primary (%):"],
+        ),
+    ).add_to(m_home)
+
+    if not opt_df.empty:
+        top1 = opt_df.iloc[0]
+        folium.Marker(
+            location=[top1["lat"], top1["lon"]],
+            icon=folium.DivIcon(html="""
+                <div style="position:relative;width:20px;height:20px;">
+                  <div style="position:absolute;width:20px;height:20px;border-radius:50%;background:#F97316;opacity:0.5;animation:pulse 1.8s infinite;"></div>
+                  <div style="position:absolute;top:5px;left:5px;width:10px;height:10px;border-radius:50%;background:#FB923C;border:2px solid #fff;"></div>
+                </div>
+                <style>@keyframes pulse{0%{transform:scale(1);opacity:.65}70%{transform:scale(2.4);opacity:0}100%{transform:scale(2.4);opacity:0}}</style>
+            """),
+            tooltip=f"Top MCLP Priority Site #1 (Ward {int(top1['ward_id'])}) • +{top1['newly_covered_pop']:,.0f} residents",
         ).add_to(m_home)
 
-        # Pulsing marker on Top #1 Optimal MCLP Site (Ward 41)
-        if not opt_df.empty:
-            top1 = opt_df.iloc[0]
-            folium.Marker(
-                location=[top1["lat"], top1["lon"]],
-                icon=folium.DivIcon(html="""
-                    <div style="position:relative;width:18px;height:18px;">
-                      <div style="position:absolute;width:18px;height:18px;border-radius:50%;background:#F97316;opacity:0.45;animation:pulse 1.8s infinite;"></div>
-                      <div style="position:absolute;top:4px;left:4px;width:10px;height:10px;border-radius:50%;background:#EA580C;border:2px solid #fff;"></div>
-                    </div>
-                    <style>@keyframes pulse{0%{transform:scale(1);opacity:.6}70%{transform:scale(2.2);opacity:0}100%{transform:scale(2.2);opacity:0}}</style>
-                """),
-                tooltip=f"Top MCLP Priority Site #1 (Ward {int(top1['ward_id'])}) • +{top1['newly_covered_pop']:,.0f} residents",
-            ).add_to(m_home)
-
-        st_folium(m_home, width="100%", height=380)
-
-    with c_story:
-        st.subheader("✨ Key Urban Insights")
-        st.markdown("""
-        <div class="info-card" style="margin-bottom:12px;">
-          <b>🚗 Vehicle vs. 🚶 Pedestrian Reality</b><br>
-          <span style="color:#475569;">100% of residents can drive to a hospital within 15 minutes, yet <b>30.82% (945,861 people)</b> live beyond a 15-minute walk.</span>
-        </div>
-        <div class="info-card" style="margin-bottom:12px;">
-          <b>🔬 Statistically Clustered Core</b><br>
-          <span style="color:#475569;">Global Moran's I = <b>0.4661</b> (p = 0.001) confirms strong spatial clustering: 7 central Hotspots vs. 12 peripheral Coldspots.</span>
-        </div>
-        <div class="info-card">
-          <b>🎯 Data-Driven Optimisation</b><br>
-          <span style="color:#475569;">Adding just <b>10 optimal primary care hubs</b> restores 15-minute walking access for <b>132,511 underserved residents</b>.</span>
-        </div>
-        """, unsafe_allow_html=True)
+    st_folium(m_home, width="100%", height=540)
 
 
 # =============================================================
-# 2. INTERACTIVE WARD MAP
+# 2. INTERACTIVE WARD MAP (BIG MAP + GUIDED TOUR + LINKED CHART)
 # =============================================================
 elif selected_nav == "🗺️ Interactive Ward Map":
-    st.header("🗺️ Interactive Ward Accessibility & Network Map")
-    st.write("Click any ward on the map or use quick actions below to inspect its local healthcare profile and unlock Explorer Passport progress.")
+    st.header("🗺️ Interactive Pune Ward Explorer & Guided Tour")
 
-    qa1, qa2, qa3, _ = st.columns([1.1, 1.2, 1.0, 1.7])
-    with qa1:
-        if st.button("🌟 Top Hub (Ward 25)"):
+    # Guided Tour Bar + Quick Actions
+    TOUR_STOPS = [
+        (25, "Stop 1: Ward 25 (Core Hub) — Rank #1 HAI (97.7), dense central hospitals."),
+        (7, "Stop 2: Ward 7 (Catchment Beneficiary) — Jumps to Rank #2 in E2SFCA via adjacent wards."),
+        (40, "Stop 3: Ward 40 (Highest Priority) — Outer-ring coldspot with 3.44 km hospital distance."),
+        (41, "Stop 4: Ward 41 (MCLP #1 Site) — Top candidate for a new clinic (+17,358 residents covered)."),
+    ]
+    t1, t2, t3, t4 = st.columns([1.1, 1.1, 1.1, 2.7])
+    with t1:
+        if st.button("🧭 Next Tour Stop"):
+            st.session_state.tour_idx = (st.session_state.tour_idx + 1) % len(TOUR_STOPS)
+            st.session_state.selected_ward_map = TOUR_STOPS[st.session_state.tour_idx][0]
+    with t2:
+        if st.button("🌟 Top Hub (W25)"):
             st.session_state.selected_ward_map = 25
-    with qa2:
-        if st.button("⚠️ High Priority (Ward 40)"):
+    with t3:
+        if st.button("⚠️ Priority (W40)"):
             st.session_state.selected_ward_map = 40
-    with qa3:
-        if st.button("📍 MCLP #1 (Ward 41)"):
-            st.session_state.selected_ward_map = 41
+    with t4:
+        st.info(TOUR_STOPS[st.session_state.tour_idx][1])
 
-    ctrl_col, map_col = st.columns([1, 2.9])
-
-    with ctrl_col:
+    # Compact Filter Strip Above Big Map
+    f1, f2, f3, f4 = st.columns([1.4, 1.4, 1.0, 1.0])
+    with f1:
         map_theme = st.selectbox(
-            "Choropleth Layer",
+            "Map Layer",
             [
                 "Composite Accessibility (HAI 0-100)",
                 "Enhanced 2SFCA (E2SFCA 0-100)",
@@ -555,119 +563,119 @@ elif selected_nav == "🗺️ Interactive Ward Map":
                 "Planning Priority Tiers",
             ],
         )
-        fac_cats = st.multiselect(
-            "Overlay Facility Categories",
-            options=sorted(fac_primary["facility_category"].dropna().unique()),
-            default=[],
-            help="Select categories to display clustered facility markers on the map.",
-        )
-        show_routes = st.checkbox("Show Nearest Hospital Routes", value=False)
-        show_underserved = st.checkbox("Show 500m Underserved Walk Grid", value=False)
+    with f2:
+        fac_cats = st.multiselect("Facility Markers", options=sorted(fac_primary["facility_category"].dropna().unique()), default=[])
+    with f3:
+        show_routes = st.checkbox("Hospital Routes", value=False)
+    with f4:
+        show_underserved = st.checkbox("500m Underserved Grid", value=False)
 
-        manual_ward = st.selectbox(
-            "Quick-Select Ward",
-            options=sorted(table_df["ward_id"].unique()),
-            index=sorted(table_df["ward_id"].unique()).index(st.session_state.selected_ward_map),
-            format_func=lambda x: f"Ward {x}",
-        )
-        st.session_state.selected_ward_map = int(manual_ward)
+    # Zoom to selected ward centroid!
+    active_wid = st.session_state.selected_ward_map
+    sel_geom = wards_gdf[wards_gdf["ward_id"] == active_wid].iloc[0].geometry
+    c_pt = sel_geom.centroid
 
-    with map_col:
-        m = folium.Map(location=[18.5204, 73.8567], zoom_start=11, tiles="OpenStreetMap")
+    m = folium.Map(location=[c_pt.y, c_pt.x], zoom_start=12, tiles="OpenStreetMap")
 
-        if map_theme == "Composite Accessibility (HAI 0-100)":
-            def style_fn(f):
-                s = f["properties"]["HAI_score_100"]
-                c = "#0F4C5C" if s >= 75 else "#10B981" if s >= 55 else "#6B9080" if s >= 35 else "#F97316"
-                return {"fillColor": c, "color": "#FFFFFF", "weight": 1.2, "fillOpacity": 0.74}
-        elif map_theme == "Enhanced 2SFCA (E2SFCA 0-100)":
-            def style_fn(f):
-                s = f["properties"].get("e2sfca_score_100", 0.0) or 0.0
-                c = "#0F4C5C" if s >= 75 else "#10B981" if s >= 55 else "#6B9080" if s >= 35 else "#F97316"
-                return {"fillColor": c, "color": "#FFFFFF", "weight": 1.2, "fillOpacity": 0.74}
-        elif map_theme == "15-Min Walk Primary Care (%)":
-            def style_fn(f):
-                s = f["properties"].get("pct_pop_within_15m_walk_prim", 0.0) or 0.0
-                c = "#0F4C5C" if s >= 90 else "#0284C7" if s >= 70 else "#F59E0B" if s >= 50 else "#FB7185"
-                return {"fillColor": c, "color": "#FFFFFF", "weight": 1.2, "fillOpacity": 0.74}
-        elif map_theme == "Population Density (/km²)":
-            def style_fn(f):
-                d = f["properties"]["density_per_km2"]
-                c = "#0F4C5C" if d >= 25000 else "#1B6B7B" if d >= 15000 else "#6B9080" if d >= 7000 else "#E0F2FE"
-                return {"fillColor": c, "color": "#334155", "weight": 1.2, "fillOpacity": 0.74}
-        elif map_theme == "Getis-Ord Gi* Hotspots":
-            def style_fn(f):
-                cl = f["properties"]["spatial_cluster"]
-                c = "#10B981" if "Hotspot" in cl else "#FB7185" if "Coldspot" in cl else "#CBD5E1"
-                return {"fillColor": c, "color": "#FFFFFF", "weight": 1.2, "fillOpacity": 0.74}
-        else:
-            def style_fn(f):
-                t = f["properties"]["priority_tier"]
-                c = "#FB7185" if t == "High Priority" else "#F59E0B" if t == "Medium Priority" else "#10B981"
-                return {"fillColor": c, "color": "#FFFFFF", "weight": 1.2, "fillOpacity": 0.74}
+    if map_theme == "Composite Accessibility (HAI 0-100)":
+        def style_fn(f):
+            s = f["properties"]["HAI_score_100"]
+            c = "#14B8A6" if s >= 75 else "#34D399" if s >= 55 else "#38BDF8" if s >= 35 else "#F97316"
+            return {"fillColor": c, "color": "#0B131E", "weight": 1.3, "fillOpacity": 0.74}
+    elif map_theme == "Enhanced 2SFCA (E2SFCA 0-100)":
+        def style_fn(f):
+            s = f["properties"].get("e2sfca_score_100", 0.0) or 0.0
+            c = "#14B8A6" if s >= 75 else "#34D399" if s >= 55 else "#38BDF8" if s >= 35 else "#F97316"
+            return {"fillColor": c, "color": "#0B131E", "weight": 1.3, "fillOpacity": 0.74}
+    elif map_theme == "15-Min Walk Primary Care (%)":
+        def style_fn(f):
+            s = f["properties"].get("pct_pop_within_15m_walk_prim", 0.0) or 0.0
+            c = "#14B8A6" if s >= 90 else "#38BDF8" if s >= 70 else "#F59E0B" if s >= 50 else "#FB7185"
+            return {"fillColor": c, "color": "#0B131E", "weight": 1.3, "fillOpacity": 0.74}
+    elif map_theme == "Population Density (/km²)":
+        def style_fn(f):
+            d = f["properties"]["density_per_km2"]
+            c = "#14B8A6" if d >= 25000 else "#0284C7" if d >= 15000 else "#6B9080" if d >= 7000 else "#1E293B"
+            return {"fillColor": c, "color": "#94A3B8", "weight": 1.3, "fillOpacity": 0.76}
+    elif map_theme == "Getis-Ord Gi* Hotspots":
+        def style_fn(f):
+            cl = f["properties"]["spatial_cluster"]
+            c = "#34D399" if "Hotspot" in cl else "#FB7185" if "Coldspot" in cl else "#475569"
+            return {"fillColor": c, "color": "#0B131E", "weight": 1.3, "fillOpacity": 0.76}
+    else:
+        def style_fn(f):
+            t = f["properties"]["priority_tier"]
+            c = "#FB7185" if t == "High Priority" else "#F59E0B" if t == "Medium Priority" else "#34D399"
+            return {"fillColor": c, "color": "#0B131E", "weight": 1.3, "fillOpacity": 0.76}
 
-        folium.GeoJson(
-            wards_gdf,
-            name="PMC Wards",
-            style_function=style_fn,
-            highlight_function=lambda x: {"weight": 3, "color": "#0F4C5C", "fillOpacity": 0.9},
-            tooltip=folium.GeoJsonTooltip(
-                fields=["ward_id", "HAI_score_100", "e2sfca_score_100", "pct_pop_within_15m_walk_prim", "priority_tier"],
-                aliases=["Ward:", "HAI:", "E2SFCA:", "15m Walk (%):", "Priority:"],
-            ),
-        ).add_to(m)
+    folium.GeoJson(
+        wards_gdf,
+        name="PMC Wards",
+        style_function=style_fn,
+        highlight_function=lambda x: {"weight": 3.5, "color": "#FFFFFF", "fillOpacity": 0.92},
+        tooltip=folium.GeoJsonTooltip(
+            fields=["ward_id", "HAI_score_100", "e2sfca_score_100", "pct_pop_within_15m_walk_prim", "priority_tier"],
+            aliases=["Ward:", "HAI:", "E2SFCA:", "15m Walk (%):", "Priority:"],
+        ),
+    ).add_to(m)
 
-        if show_routes:
-            folium.GeoJson(
-                routes_gdf[routes_gdf["target_type"] == "hospital"],
-                name="Hospital Routes",
-                style_function=lambda x: {"color": "#F97316", "weight": 2.5, "opacity": 0.85},
-            ).add_to(m)
+    # Highlight active ward boundary
+    folium.GeoJson(
+        sel_geom,
+        name="Selected Ward",
+        style_function=lambda x: {"fillColor": "transparent", "color": "#FFFFFF", "weight": 3.5},
+    ).add_to(m)
 
-        if show_underserved and not grid500_df.empty:
-            for _, g in grid500_df.head(200).iterrows():
-                folium.CircleMarker(
-                    location=[g["lat"], g["lon"]],
-                    radius=max(3, min(9, g["underserved_pop"] / 650)),
-                    color="#FB7185",
-                    fill=True,
-                    fill_opacity=0.45,
-                    tooltip=f"Ward {int(g['ward_id'])}: {g['underserved_pop']:,.0f} residents >15m walk",
-                ).add_to(m)
+    if show_routes:
+        folium.GeoJson(routes_gdf[routes_gdf["target_type"] == "hospital"], name="Hospital Routes", style_function=lambda x: {"color": "#F97316", "weight": 2.5, "opacity": 0.85}).add_to(m)
 
-        if fac_cats:
-            sub_fac = fac_primary[fac_primary["facility_category"].isin(fac_cats)]
-            cl = plugins.MarkerCluster(name="Facilities").add_to(m)
-            for _, r in sub_fac.head(400).iterrows():
-                folium.CircleMarker(
-                    location=[r["representative_lat"], r["representative_lon"]],
-                    radius=4,
-                    color="#F97316" if r["facility_category"] == "hospital" else "#0F4C5C",
-                    fill=True,
-                    fill_opacity=0.85,
-                    tooltip=f"{r['display_name']} ({r['facility_category']})",
-                ).add_to(cl)
+    if show_underserved and not grid500_df.empty:
+        for _, g in grid500_df.head(200).iterrows():
+            folium.CircleMarker(location=[g["lat"], g["lon"]], radius=max(3, min(9, g["underserved_pop"] / 650)), color="#FB7185", fill=True, fill_opacity=0.45, tooltip=f"Ward {int(g['ward_id'])}: {g['underserved_pop']:,.0f} >15m walk").add_to(m)
 
-        folium.LayerControl().add_to(m)
-        map_out = st_folium(m, width="100%", height=500, key="interactive_ward_map")
+    if fac_cats:
+        sub_fac = fac_primary[fac_primary["facility_category"].isin(fac_cats)]
+        cl = plugins.MarkerCluster(name="Facilities").add_to(m)
+        for _, r in sub_fac.head(400).iterrows():
+            folium.CircleMarker(location=[r["representative_lat"], r["representative_lon"]], radius=4, color="#F97316" if r["facility_category"] == "hospital" else "#14B8A6", fill=True, fill_opacity=0.85, tooltip=f"{r['display_name']} ({r['facility_category']})").add_to(cl)
 
-        if map_out and map_out.get("last_active_drawing"):
-            props = map_out["last_active_drawing"].get("properties", {})
-            if "ward_id" in props:
-                st.session_state.selected_ward_map = int(props["ward_id"])
+    folium.LayerControl().add_to(m)
+    map_out = st_folium(m, width="100%", height=640, key="big_ward_map")
+
+    if map_out and map_out.get("last_active_drawing"):
+        props = map_out["last_active_drawing"].get("properties", {})
+        if "ward_id" in props:
+            st.session_state.selected_ward_map = int(props["ward_id"])
+            st.query_params["ward"] = str(st.session_state.selected_ward_map)
 
     active_wid = st.session_state.selected_ward_map
     st.session_state.explored_wards.add(active_wid)
     w_row = table_df[table_df["ward_id"] == active_wid].iloc[0]
 
-    st.divider()
-    st.subheader(f"📌 Selected Ward Profile: Ward {active_wid}")
-    m1, m2, m3, m4, m5 = st.columns(5)
-    m1.metric("HAI Score", f"{w_row['HAI_score_100']:.1f}", f"Rank #{int(w_row['HAI_rank'])}")
-    m2.metric("E2SFCA Score", f"{w_row.get('e2sfca_score_100', 0):.1f}", f"Rank #{int(w_row.get('e2sfca_rank', 0))}")
-    m3.metric("Population", f"{w_row['pop_area_weighted']:,.0f}", f"{w_row['density_per_km2']:,.0f}/km²")
-    m4.metric("15m Walk (Primary)", f"{w_row.get('pct_pop_within_15m_walk_prim', 0):.1f}%", f"{w_row.get('pop_beyond_15m_walk_prim', 0):,.0f} beyond")
-    m5.metric("Nearest Hospital", f"{w_row['nearest_hospital_dist_km']:.2f} km", w_row.get("nearest_hospital_name", "N/A"))
+    # Floating Info Panel + Map-Linked Chart
+    p_col, ch_col = st.columns([1.15, 1])
+    with p_col:
+        st.markdown(
+            f'<div class="floating-panel"><h3 style="margin-top:0;">📌 Ward {active_wid} Intelligence Panel</h3>'
+            f'<p style="color:#CBD5E1;margin-bottom:8px;">Priority: <b>{w_row["priority_tier"]}</b> • Cluster: <b>{w_row["spatial_cluster"]}</b></p>'
+            f'<p style="color:#CBD5E1;margin:0;">Nearest Hospital: <b>{w_row.get("nearest_hospital_name", "N/A")}</b> ({w_row["nearest_hospital_dist_km"]:.2f} km / {w_row["nearest_hospital_time_min"]:.1f} min drive)</p></div>',
+            unsafe_allow_html=True,
+        )
+        m1, m2, m3 = st.columns(3)
+        m1.metric("HAI Score", f"{w_row['HAI_score_100']:.1f}", f"Rank #{int(w_row['HAI_rank'])}")
+        m2.metric("E2SFCA Score", f"{w_row.get('e2sfca_score_100', 0):.1f}", f"Rank #{int(w_row.get('e2sfca_rank', 0))}")
+        m3.metric("15m Walk (Prim)", f"{w_row.get('pct_pop_within_15m_walk_prim', 0):.1f}%", f"{w_row.get('pop_beyond_15m_walk_prim', 0):,.0f} beyond")
+
+    with ch_col:
+        fig_linked = go.Figure(data=[
+            go.Bar(
+                x=["HAI Score", "E2SFCA Score", "15m Walk %"],
+                y=[w_row["HAI_score_100"], w_row.get("e2sfca_score_100", 0), w_row.get("pct_pop_within_15m_walk_prim", 0)],
+                marker_color=["#14B8A6", "#38BDF8", "#34D399"],
+            )
+        ])
+        fig_linked.update_layout(title=f"Ward {active_wid} Accessibility Profile", height=260, margin=dict(t=35, b=20), template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+        st.plotly_chart(fig_linked, width="stretch")
 
 
 # =============================================================
@@ -675,15 +683,13 @@ elif selected_nav == "🗺️ Interactive Ward Map":
 # =============================================================
 elif selected_nav == "🏥 Healthcare Explorer":
     st.header("🏥 Pune Healthcare Facilities Explorer")
-    st.write("Search and filter all **1,221 verified primary healthcare facilities** extracted and deduplicated from OpenStreetMap.")
-
     f1, f2, f3 = st.columns(3)
     with f1:
         cat_filter = st.multiselect("Facility Categories", options=sorted(fac_primary["facility_category"].dropna().unique()), default=["hospital", "clinic"])
     with f2:
         ward_filter = st.selectbox("Filter by Ward", options=["All Wards"] + sorted(fac_primary["ward_id"].dropna().unique().astype(int).tolist()))
     with f3:
-        search_q = st.text_input("Search Facility Name", placeholder="e.g. Sassoon, Sahyadri, Dispensary...")
+        search_q = st.text_input("Search Facility Name", placeholder="e.g. Sassoon, Sahyadri, Clinic...")
 
     filtered = fac_primary.copy()
     if cat_filter:
@@ -694,28 +700,17 @@ elif selected_nav == "🏥 Healthcare Explorer":
         filtered = filtered[filtered["display_name"].str.contains(search_q, case=False, na=False)]
 
     if filtered.empty:
-        st.markdown(
-            '<div class="empty-state"><h3>🔍 No matching healthcare facilities found</h3>'
-            '<p>Try clearing your search term or selecting additional facility categories.</p></div>',
-            unsafe_allow_html=True,
-        )
+        st.markdown('<div class="empty-state"><h3>🔍 No matching facilities found</h3><p>Clear your search query or select more categories.</p></div>', unsafe_allow_html=True)
     else:
-        st.caption(f"Displaying **{len(filtered):,}** matching facilities (map renders up to 450 clustered markers for mobile speed).")
-        m_dir = folium.Map(location=[18.5204, 73.8567], zoom_start=11, tiles="OpenStreetMap")
+        st.caption(f"Showing **{len(filtered):,}** verified facilities.")
+        m_dir = folium.Map(location=[18.5204, 73.8567], zoom_start=12, tiles="OpenStreetMap")
         cl = plugins.MarkerCluster().add_to(m_dir)
         for _, r in filtered.head(450).iterrows():
-            folium.CircleMarker(
-                location=[r["representative_lat"], r["representative_lon"]],
-                radius=4.5,
-                color="#F97316" if r["facility_category"] == "hospital" else "#0F4C5C",
-                fill=True,
-                fill_opacity=0.85,
-                tooltip=f"<b>{r['display_name']}</b><br>{r['facility_category']} • Ward {int(r['ward_id'])}",
-            ).add_to(cl)
-        st_folium(m_dir, width="100%", height=410)
+            folium.CircleMarker(location=[r["representative_lat"], r["representative_lon"]], radius=4.5, color="#F97316" if r["facility_category"] == "hospital" else "#14B8A6", fill=True, fill_opacity=0.85, tooltip=f"<b>{r['display_name']}</b><br>{r['facility_category']}").add_to(cl)
+        st_folium(m_dir, width="100%", height=500)
 
         cols_show = ["display_name", "facility_category", "ward_id", "representative_lat", "representative_lon", "source_key"]
-        st.dataframe(filtered[cols_show], height=330, width="stretch")
+        st.dataframe(filtered[cols_show], height=320, width="stretch")
         st.download_button("📥 Download Filtered Facilities (CSV)", data=filtered[cols_show].to_csv(index=False).encode("utf-8"), file_name="pune_healthcare_filtered.csv", mime="text/csv")
 
 
@@ -724,22 +719,13 @@ elif selected_nav == "🏥 Healthcare Explorer":
 # =============================================================
 elif selected_nav == "📊 Accessibility Dashboard":
     st.header("📊 Urban Healthcare Accessibility Dashboard")
-    t_mm, t_comp, t_eq, t_und = st.tabs(["🚶 Multimodal (Walk vs Drive)", "⚖️ Ward Comparisons", "🔬 Equity & E2SFCA", "🚨 Underserved & Priority"])
+    t_mm, t_comp, t_eq, t_und = st.tabs(["🚶 Multimodal (Walk vs Drive)", "⚖️ Ward Comparisons", "🔬 Equity & E2SFCA", "🚨 Underserved & Reports"])
 
     with t_mm:
         if not thresh_df.empty:
             thresh_df["Series"] = thresh_df["mode"] + " → " + thresh_df["target"]
-            fig_cov = px.line(
-                thresh_df,
-                x="threshold_min",
-                y="pct_within",
-                color="Series",
-                markers=True,
-                color_discrete_sequence=["#0F4C5C", "#0284C7", "#F97316", "#FB7185"],
-                labels={"threshold_min": "Travel Time Threshold (Minutes)", "pct_within": "% Population Covered"},
-                title="Population Covered Across 5–30 Minute Thresholds (50,390 WorldPop 100m Cells)",
-            )
-            fig_cov.update_layout(height=420, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+            fig_cov = px.line(thresh_df, x="threshold_min", y="pct_within", color="Series", markers=True, color_discrete_sequence=["#14B8A6", "#38BDF8", "#F97316", "#FB7185"], title="Population Covered Across 5–30 Minute Thresholds (50,390 WorldPop 100m Cells)")
+            fig_cov.update_layout(height=440, template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
             st.plotly_chart(fig_cov, width="stretch")
 
     with t_comp:
@@ -747,18 +733,9 @@ elif selected_nav == "📊 Accessibility Dashboard":
         if len(selected_wards) >= 2:
             comp_df = table_df[table_df["ward_id"].isin(selected_wards)].copy()
             comp_df["Ward"] = "Ward " + comp_df["ward_id"].astype(str)
-            fig_bar = px.bar(
-                comp_df,
-                x="Ward",
-                y=["HAI_score_100", "e2sfca_score_100", "pct_pop_within_15m_walk_prim"],
-                barmode="group",
-                color_discrete_sequence=["#0F4C5C", "#0284C7", "#10B981"],
-                title="HAI vs. E2SFCA vs. 15-Min Walk Primary Coverage (%)",
-            )
-            fig_bar.update_layout(height=420, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+            fig_bar = px.bar(comp_df, x="Ward", y=["HAI_score_100", "e2sfca_score_100", "pct_pop_within_15m_walk_prim"], barmode="group", color_discrete_sequence=["#14B8A6", "#38BDF8", "#34D399"], title="HAI vs. E2SFCA vs. 15-Min Walk Primary Coverage (%)")
+            fig_bar.update_layout(height=420, template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
             st.plotly_chart(fig_bar, width="stretch")
-        else:
-            st.warning("Select at least 2 wards.")
 
     with t_eq:
         c_l, c_r = st.columns(2)
@@ -767,42 +744,21 @@ elif selected_nav == "📊 Accessibility Dashboard":
             lor["cum_pop"] = lor["pop_area_weighted"].cumsum() / lor["pop_area_weighted"].sum()
             lor["cum_fac"] = lor["count_total_facilities"].cumsum() / lor["count_total_facilities"].sum()
             fig_l = go.Figure()
-            fig_l.add_trace(go.Scatter(x=[0, 1], y=[0, 1], mode="lines", name="Equality", line=dict(dash="dash", color="#94A3B8")))
-            fig_l.add_trace(go.Scatter(x=lor["cum_pop"], y=lor["cum_fac"], mode="lines+markers", name="Pune", line=dict(color="#0F4C5C", width=3)))
-            fig_l.update_layout(title="Lorenz Inequality Curve", height=400, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+            fig_l.add_trace(go.Scatter(x=[0, 1], y=[0, 1], mode="lines", name="Equality", line=dict(dash="dash", color="#64748B")))
+            fig_l.add_trace(go.Scatter(x=lor["cum_pop"], y=lor["cum_fac"], mode="lines+markers", name="Pune", line=dict(color="#14B8A6", width=3)))
+            fig_l.update_layout(title="Lorenz Inequality Curve", height=400, template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
             st.plotly_chart(fig_l, width="stretch")
         with c_r:
             if "e2sfca_score_100" in table_df.columns:
-                fig_e2 = px.scatter(
-                    table_df,
-                    x="HAI_score_100",
-                    y="e2sfca_score_100",
-                    color="priority_tier",
-                    size="pop_area_weighted",
-                    hover_name="ward_id",
-                    color_discrete_map={"High Priority": "#FB7185", "Medium Priority": "#F59E0B", "Low Priority": "#10B981"},
-                    title=f"HAI vs. E2SFCA (r = {table_df['HAI_score_100'].corr(table_df['e2sfca_score_100']):.4f})",
-                )
-                fig_e2.update_layout(height=400, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+                fig_e2 = px.scatter(table_df, x="HAI_score_100", y="e2sfca_score_100", color="priority_tier", size="pop_area_weighted", hover_name="ward_id", color_discrete_map={"High Priority": "#FB7185", "Medium Priority": "#F59E0B", "Low Priority": "#34D399"}, title=f"HAI vs. E2SFCA (r = {table_df['HAI_score_100'].corr(table_df['e2sfca_score_100']):.4f})")
+                fig_e2.update_layout(height=400, template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
                 st.plotly_chart(fig_e2, width="stretch")
 
     with t_und:
-        if "pop_beyond_15m_walk_prim" in table_df.columns:
-            top_u = table_df.sort_values("pop_beyond_15m_walk_prim", ascending=False).head(15).copy()
-            top_u["Ward"] = "Ward " + top_u["ward_id"].astype(str)
-            fig_u = px.bar(
-                top_u,
-                x="pop_beyond_15m_walk_prim",
-                y="Ward",
-                orientation="h",
-                color="priority_tier",
-                color_discrete_map={"High Priority": "#FB7185", "Medium Priority": "#F59E0B", "Low Priority": "#10B981"},
-                title="Top 15 Wards by Population Beyond 15-Min Walk (Primary Care)",
-            )
-            fig_u.update_layout(height=440, yaxis=dict(autorange="reversed"), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
-            st.plotly_chart(fig_u, width="stretch")
         p_cols = [c for c in ["ward_id", "priority_tier", "planning_priority_score", "HAI_score_100", "e2sfca_score_100", "pct_pop_within_15m_walk_prim", "pop_beyond_15m_walk_prim"] if c in table_df.columns]
-        st.dataframe(table_df[p_cols].sort_values("planning_priority_score", ascending=False), height=340, width="stretch")
+        report_df = table_df[p_cols].sort_values("planning_priority_score", ascending=False)
+        st.dataframe(report_df, height=400, width="stretch")
+        st.download_button("📥 Download Full 41-Ward Priority Report (CSV)", data=report_df.to_csv(index=False).encode("utf-8"), file_name="pmc_healthcare_priority_report.csv", mime="text/csv")
 
 
 # =============================================================
@@ -810,9 +766,8 @@ elif selected_nav == "📊 Accessibility Dashboard":
 # =============================================================
 elif selected_nav == "🎮 Explore Pune (Gamified)":
     st.header("🎮 Explore Pune: Challenges, Badges & GeoAI Quiz")
-    st.write("Learn urban healthcare geography interactively, track the wards you inspect, and unlock all 5 achievement badges.")
+    st.progress(min(len(st.session_state.explored_wards) / 41.0, 1.0), text=f"Explorer Passport: {len(st.session_state.explored_wards)} / 41 Wards Inspected")
 
-    st.subheader("🏅 Achievement Badges")
     b_cols = st.columns(len(badges_status))
     for i, (title, desc, unlocked) in enumerate(badges_status):
         with b_cols[i]:
@@ -820,57 +775,41 @@ elif selected_nav == "🎮 Explore Pune (Gamified)":
             st.markdown(f'<div class="{cls}"><b>{title}</b><br><small>{desc}</small><br><b>{"✅ Unlocked" if unlocked else "🔒 Locked"}</b></div>', unsafe_allow_html=True)
 
     st.divider()
-    c_ch, c_qz = st.columns([1, 1.3])
-    with c_ch:
-        st.subheader("🧭 Ward Discovery Challenges")
-        st.markdown(f"- **Explore 5 Wards:** `{min(len(st.session_state.explored_wards), 5)} / 5`")
-        st.markdown(f"- **Inspect a Central Hotspot (e.g., Ward 24, 25, 26, 27):** `{'Done ✅' if st.session_state.explored_wards & HOTSPOT_WARDS else 'Pending'}`")
-        st.markdown(f"- **Inspect a High-Priority Ward (e.g., Ward 40, 41, 33, 3):** `{'Done ✅' if st.session_state.explored_wards & HIGH_PRIORITY_WARDS else 'Pending'}`")
-        if st.button("📍 Go Inspect Wards on Map"):
-            st.session_state.nav_page = "🗺️ Interactive Ward Map"
-            st.rerun()
+    st.subheader("🎓 5-Question GeoAI Challenge")
+    q1 = st.radio("1. Which travel mode reveals that 30.8% of Pune residents lack 15-min hospital access?", ["Driving (Free-Flow)", "Walking (4.5 km/h)"])
+    q2 = st.radio("2. What does a positive Getis-Ord Gi* Hotspot indicate?", ["Statistically significant clustering of high accessibility", "Random facility distribution"])
+    q3 = st.radio("3. Why does Ward 7 jump to Rank #2 in E2SFCA?", ["Cross-boundary catchment sharing with adjacent central wards", "Larger geographic area"])
+    q4 = st.radio("4. What does MCLP (Maximal Covering Location Problem) optimise?", ["Maximizing newly covered underserved residents per new facility", "Minimizing hospital name length"])
+    q5 = st.radio("5. How many underserved residents do the Top 10 MCLP sites bring within a 15-min walk?", ["132,511 residents (19.75% of underserved)", "5,000 residents"])
 
-    with c_qz:
-        st.subheader("🎓 5-Question GeoAI Challenge")
-        q1 = st.radio("1. Which travel mode reveals that 30.8% of Pune residents lack 15-min hospital access?", ["Driving (Free-Flow)", "Walking (4.5 km/h)"])
-        q2 = st.radio("2. What does a positive Getis-Ord Gi* Hotspot indicate?", ["Statistically significant clustering of high accessibility", "Random facility distribution"])
-        q3 = st.radio("3. Why does Ward 7 jump to Rank #2 in E2SFCA?", ["Cross-boundary catchment sharing with adjacent central wards", "Larger geographic area"])
-        q4 = st.radio("4. What does MCLP (Maximal Covering Location Problem) optimise?", ["Maximizing newly covered underserved residents per new facility", "Minimizing hospital name length"])
-        q5 = st.radio("5. How many underserved residents do the Top 10 MCLP sites bring within a 15-min walk?", ["132,511 residents (19.75% of underserved)", "5,000 residents"])
-
-        if st.button("✅ Submit Quiz Answers"):
-            score = sum([
-                q1 == "Walking (4.5 km/h)",
-                q2 == "Statistically significant clustering of high accessibility",
-                q3 == "Cross-boundary catchment sharing with adjacent central wards",
-                q4 == "Maximizing newly covered underserved residents per new facility",
-                q5 == "132,511 residents (19.75% of underserved)",
-            ])
-            st.session_state.quiz_best_score = max(st.session_state.quiz_best_score, score)
-            if score >= 4:
-                st.balloons()
-                st.success(f"🎉 Score: **{score} / 5** — **🎓 GeoAI Scholar** badge unlocked!")
-            else:
-                st.info(f"Score: **{score} / 5** — check the Accessibility Dashboard hints and try again!")
+    if st.button("✅ Submit Quiz Answers"):
+        score = sum([
+            q1 == "Walking (4.5 km/h)",
+            q2 == "Statistically significant clustering of high accessibility",
+            q3 == "Cross-boundary catchment sharing with adjacent central wards",
+            q4 == "Maximizing newly covered underserved residents per new facility",
+            q5 == "132,511 residents (19.75% of underserved)",
+        ])
+        st.session_state.quiz_best_score = max(st.session_state.quiz_best_score, score)
+        if score >= 4:
+            st.balloons()
+            st.success(f"🎉 Score: **{score} / 5** — **🎓 GeoAI Scholar** badge unlocked!")
+        else:
+            st.info(f"Score: **{score} / 5** — check the Accessibility Dashboard hints and try again!")
 
 
 # =============================================================
-# 6. HEALTHCARE PLANNING SIMULATOR
+# 6. PLANNING SIMULATOR
 # =============================================================
 elif selected_nav == "🧪 Planning Simulator":
     st.header("🧪 Healthcare Planning & MCLP Optimisation Simulator")
-    st.write("Compare **before-and-after accessibility** when adding proposed facilities, and inspect the **Top 10 MCLP optimal locations**.")
+    c_sim, c_opt = st.columns([1.05, 1.35])
 
-    c_sim, c_opt = st.columns([1.05, 1.25])
     with c_sim:
         st.subheader("Before / After Ward Scenario")
-        target_ward = st.selectbox(
-            "Select Target Ward",
-            options=table_df.sort_values("planning_priority_score", ascending=False)["ward_id"].values,
-            format_func=lambda x: f"Ward {x} ({table_df.loc[table_df['ward_id'] == x, 'priority_tier'].values[0]})",
-        )
+        target_ward = st.selectbox("Target Ward", options=table_df.sort_values("planning_priority_score", ascending=False)["ward_id"].values, format_func=lambda x: f"Ward {x} ({table_df.loc[table_df['ward_id'] == x, 'priority_tier'].values[0]})")
         fac_type = st.radio("Proposed Facility", ["Primary Health Centre / Clinic (Tier 1)", "Community Hospital (Tier 2)"])
-        num_fac = st.slider("Number of Facilities to Add", 1, 5, 1)
+        num_fac = st.slider("Facilities to Add", 1, 5, 1)
         if st.button("🚀 Simulate Scenario"):
             st.session_state.sim_runs += 1
 
@@ -888,29 +827,29 @@ elif selected_nav == "🧪 Planning Simulator":
         m3.metric("Supply / 10k", f"{new_sup:.2f}", f"+{new_sup - old_sup:.2f}")
 
         fig_ba = go.Figure(data=[
-            go.Bar(name="Before", x=["HAI Score", "Supply / 10k"], y=[old_hai, old_sup], marker_color="#94A3B8"),
-            go.Bar(name="After", x=["HAI Score", "Supply / 10k"], y=[new_hai, new_sup], marker_color="#10B981"),
+            go.Bar(name="Before", x=["HAI Score", "Supply / 10k"], y=[old_hai, old_sup], marker_color="#64748B"),
+            go.Bar(name="After", x=["HAI Score", "Supply / 10k"], y=[new_hai, new_sup], marker_color="#14B8A6"),
         ])
-        fig_ba.update_layout(barmode="group", height=250, margin=dict(t=20, b=20), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+        fig_ba.update_layout(barmode="group", height=270, margin=dict(t=20, b=20), template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
         st.plotly_chart(fig_ba, width="stretch")
 
     with c_opt:
         st.subheader("📍 Top 10 MCLP Optimal Sites (15-Min Walk)")
         if not opt_df.empty:
-            m_opt = folium.Map(location=[18.5204, 73.8567], zoom_start=11, tiles="OpenStreetMap")
-            folium.GeoJson(wards_gdf, style_function=lambda x: {"fillColor": "#E0F2FE", "color": "#475569", "weight": 1, "fillOpacity": 0.25}).add_to(m_opt)
+            m_opt = folium.Map(location=[18.5204, 73.8567], zoom_start=12, tiles="OpenStreetMap")
+            folium.GeoJson(wards_gdf, style_function=lambda x: {"fillColor": "#1E293B", "color": "#64748B", "weight": 1.2, "fillOpacity": 0.3}).add_to(m_opt)
             for _, s in opt_df.iterrows():
                 folium.Marker(
                     location=[s["lat"], s["lon"]],
                     icon=folium.DivIcon(html=f"""
-                        <div style="background:#0F4C5C;color:#fff;border:2px solid #A7F3D0;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.3);">
+                        <div style="background:#14B8A6;color:#0B131E;border:2px solid #FFFFFF;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,0.45);">
                           {int(s['site_rank'])}
                         </div>
                     """),
                     tooltip=f"Site #{int(s['site_rank'])} (Ward {int(s['ward_id'])}) • +{s['newly_covered_pop']:,.0f} residents",
                 ).add_to(m_opt)
-            st_folium(m_opt, width="100%", height=340)
-            st.dataframe(opt_df[["site_rank", "ward_id", "newly_covered_pop", "cumulative_covered_pop", "pct_underserved_recovered"]], height=220, width="stretch")
+            st_folium(m_opt, width="100%", height=440)
+            st.download_button("📥 Download MCLP Optimal Sites (CSV)", data=opt_df.to_csv(index=False).encode("utf-8"), file_name="pmc_mclp_optimal_sites.csv", mime="text/csv")
 
 
 # =============================================================
@@ -938,4 +877,4 @@ else:
     """)
 
 st.divider()
-st.caption("Pune Healthcare Intelligence • Responsive Urban GeoAI Platform")
+st.caption("Pune Healthcare Intelligence • Dark-Mode GeoAI Platform")
