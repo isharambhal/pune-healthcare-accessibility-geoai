@@ -334,14 +334,24 @@ badges_status = [
 # FLOATING STICKY TOP NAVBAR + FLOATING GEOAI ASSISTANT
 # -------------------------------------------------------------
 st.markdown('<div class="glass-nav-wrap">', unsafe_allow_html=True)
-nav_cols = st.columns([1, 1, 1, 1, 1, 1, 1, 1.15])
+nav_cols = st.columns([1, 1, 1, 1, 1, 1, 1, 1.0, 1.15])
 SHORT_LABELS = ["🏠 Home", "🗺️ Big Map", "🏥 Explorer", "📊 Dashboard", "🎮 Gamified", "🧪 Simulator", "📖 About"]
-for idx, (col, full_name, short_lbl) in enumerate(zip(nav_cols[:-1], NAV_PAGES, SHORT_LABELS)):
+for idx, (col, full_name, short_lbl) in enumerate(zip(nav_cols[:-2], NAV_PAGES, SHORT_LABELS)):
     with col:
         btn_type = "primary" if st.session_state.nav_page == full_name else "secondary"
         if st.button(short_lbl, key=f"top_nav_{idx}", type=btn_type, width="stretch"):
             st.session_state.nav_page = full_name
             st.query_params["page"] = full_name
+            st.rerun()
+
+with nav_cols[-2]:
+    with st.popover("⌘K Jump", width="stretch"):
+        jump_ward = st.selectbox("Jump to Ward on Map", options=sorted(table_df["ward_id"].unique()), format_func=lambda x: f"Ward {x}", key="cmd_k_ward")
+        if st.button("Go to Ward →", key="cmd_k_go"):
+            st.session_state.selected_ward_map = int(jump_ward)
+            st.session_state.nav_page = "🗺️ Interactive Ward Map"
+            st.query_params["page"] = "🗺️ Interactive Ward Map"
+            st.query_params["ward"] = str(jump_ward)
             st.rerun()
 
 with nav_cols[-1]:
@@ -550,7 +560,7 @@ elif selected_nav == "🗺️ Interactive Ward Map":
         st.info(TOUR_STOPS[st.session_state.tour_idx][1])
 
     # Compact Filter Strip Above Big Map
-    f1, f2, f3, f4 = st.columns([1.4, 1.4, 1.0, 1.0])
+    f1, f2, f3, f4, f5 = st.columns([1.4, 1.3, 0.9, 0.9, 1.0])
     with f1:
         map_theme = st.selectbox(
             "Map Layer",
@@ -568,7 +578,9 @@ elif selected_nav == "🗺️ Interactive Ward Map":
     with f3:
         show_routes = st.checkbox("Hospital Routes", value=False)
     with f4:
-        show_underserved = st.checkbox("500m Underserved Grid", value=False)
+        show_underserved = st.checkbox("500m Grid", value=False)
+    with f5:
+        compare_dual = st.checkbox("Dual-Map Swipe", value=False, help="Side-by-side synced HAI vs. E2SFCA comparison")
 
     # Zoom to selected ward centroid!
     active_wid = st.session_state.selected_ward_map
@@ -640,7 +652,30 @@ elif selected_nav == "🗺️ Interactive Ward Map":
             folium.CircleMarker(location=[r["representative_lat"], r["representative_lon"]], radius=4, color="#F97316" if r["facility_category"] == "hospital" else "#14B8A6", fill=True, fill_opacity=0.85, tooltip=f"{r['display_name']} ({r['facility_category']})").add_to(cl)
 
     folium.LayerControl().add_to(m)
-    map_out = st_folium(m, width="100%", height=640, key="big_ward_map")
+
+    if compare_dual:
+        st.caption("🔀 **Synced Dual-Map Comparison:** Left = Composite HAI (0–100) • Right = Enhanced 2SFCA (30-min Gaussian Catchment)")
+        dm = plugins.DualMap(location=[c_pt.y, c_pt.x], zoom_start=12, tiles="OpenStreetMap")
+        folium.GeoJson(
+            wards_gdf,
+            style_function=lambda f: {
+                "fillColor": "#14B8A6" if f["properties"]["HAI_score_100"] >= 75 else "#34D399" if f["properties"]["HAI_score_100"] >= 55 else "#38BDF8" if f["properties"]["HAI_score_100"] >= 35 else "#F97316",
+                "color": "#0B131E", "weight": 1.2, "fillOpacity": 0.75,
+            },
+            tooltip=folium.GeoJsonTooltip(fields=["ward_id", "HAI_score_100"], aliases=["Ward:", "HAI:"]),
+        ).add_to(dm.m1)
+        folium.GeoJson(
+            wards_gdf,
+            style_function=lambda f: {
+                "fillColor": "#14B8A6" if (f["properties"].get("e2sfca_score_100") or 0) >= 75 else "#34D399" if (f["properties"].get("e2sfca_score_100") or 0) >= 55 else "#38BDF8" if (f["properties"].get("e2sfca_score_100") or 0) >= 35 else "#F97316",
+                "color": "#0B131E", "weight": 1.2, "fillOpacity": 0.75,
+            },
+            tooltip=folium.GeoJsonTooltip(fields=["ward_id", "e2sfca_score_100"], aliases=["Ward:", "E2SFCA:"]),
+        ).add_to(dm.m2)
+        st_folium(dm, width="100%", height=560, key="dual_ward_map")
+        map_out = None
+    else:
+        map_out = st_folium(m, width="100%", height=640, key="big_ward_map")
 
     if map_out and map_out.get("last_active_drawing"):
         props = map_out["last_active_drawing"].get("properties", {})
@@ -665,6 +700,18 @@ elif selected_nav == "🗺️ Interactive Ward Map":
         m1.metric("HAI Score", f"{w_row['HAI_score_100']:.1f}", f"Rank #{int(w_row['HAI_rank'])}")
         m2.metric("E2SFCA Score", f"{w_row.get('e2sfca_score_100', 0):.1f}", f"Rank #{int(w_row.get('e2sfca_rank', 0))}")
         m3.metric("15m Walk (Prim)", f"{w_row.get('pct_pop_within_15m_walk_prim', 0):.1f}%", f"{w_row.get('pop_beyond_15m_walk_prim', 0):,.0f} beyond")
+
+        ward_report_md = (
+            f"# PMC Ward {active_wid} — Healthcare Accessibility Report\n"
+            f"- **Priority Tier:** {w_row['priority_tier']}\n"
+            f"- **Spatial Cluster (Gi*):** {w_row['spatial_cluster']}\n"
+            f"- **Composite HAI Score:** {w_row['HAI_score_100']:.2f} / 100 (Rank #{int(w_row['HAI_rank'])})\n"
+            f"- **E2SFCA Score:** {w_row.get('e2sfca_score_100', 0):.2f} / 100 (Rank #{int(w_row.get('e2sfca_rank', 0))})\n"
+            f"- **Population (WorldPop 2025):** {w_row['pop_area_weighted']:,.0f}\n"
+            f"- **15-Min Walk Primary Coverage:** {w_row.get('pct_pop_within_15m_walk_prim', 0):.1f}%\n"
+            f"- **Nearest Hospital:** {w_row.get('nearest_hospital_name', 'N/A')} ({w_row['nearest_hospital_dist_km']:.2f} km)\n"
+        )
+        st.download_button(f"📥 Download Ward {active_wid} Report (.md)", data=ward_report_md.encode("utf-8"), file_name=f"pmc_ward_{active_wid}_report.md", mime="text/markdown")
 
     with ch_col:
         fig_linked = go.Figure(data=[
@@ -712,6 +759,17 @@ elif selected_nav == "🏥 Healthcare Explorer":
         cols_show = ["display_name", "facility_category", "ward_id", "representative_lat", "representative_lon", "source_key"]
         st.dataframe(filtered[cols_show], height=320, width="stretch")
         st.download_button("📥 Download Filtered Facilities (CSV)", data=filtered[cols_show].to_csv(index=False).encode("utf-8"), file_name="pune_healthcare_filtered.csv", mime="text/csv")
+
+    with st.expander("📍 Near Me: Find 5 Closest Facilities to Any Ward Center"):
+        nm_ward = st.selectbox("Select Your Ward", options=sorted(table_df["ward_id"].unique()), format_func=lambda x: f"Ward {x}", key="near_me_ward")
+        nm_geom = wards_gdf[wards_gdf["ward_id"] == nm_ward].iloc[0].geometry.centroid
+        d_lat = np.radians(fac_primary["representative_lat"].values - nm_geom.y)
+        d_lon = np.radians(fac_primary["representative_lon"].values - nm_geom.x)
+        a = np.sin(d_lat / 2) ** 2 + np.cos(np.radians(nm_geom.y)) * np.cos(np.radians(fac_primary["representative_lat"].values)) * np.sin(d_lon / 2) ** 2
+        fac_tmp = fac_primary[["display_name", "facility_category", "ward_id"]].copy()
+        fac_tmp["approx_dist_km"] = np.round(6371.0 * 2 * np.arcsin(np.sqrt(a)), 2)
+        fac_tmp["est_walk_min (4.5 km/h)"] = np.round(fac_tmp["approx_dist_km"] / 4.5 * 60.0, 1)
+        st.dataframe(fac_tmp.sort_values("approx_dist_km").head(5), width="stretch")
 
 
 # =============================================================
@@ -832,6 +890,15 @@ elif selected_nav == "🧪 Planning Simulator":
         ])
         fig_ba.update_layout(barmode="group", height=270, margin=dict(t=20, b=20), template="plotly_dark", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
         st.plotly_chart(fig_ba, width="stretch")
+
+        with st.expander("⚖️ HAI Weight Sensitivity Analysis (Supply vs. Proximity)"):
+            w_sup = st.slider("Supply Capacity Weight (w_s)", 0.0, 1.0, 0.5, 0.05, help="Baseline HAI uses 0.50 Supply + 0.50 Proximity.")
+            sens_df = table_df[["ward_id", "HAI_score_100", "HAI_rank", "supply_score_100", "proximity_score_100"]].copy()
+            sens_df["HAI_custom"] = w_sup * sens_df["supply_score_100"] + (1.0 - w_sup) * sens_df["proximity_score_100"]
+            sens_df["custom_rank"] = sens_df["HAI_custom"].rank(ascending=False, method="min").astype(int)
+            rho = sens_df["HAI_rank"].corr(sens_df["custom_rank"], method="spearman")
+            st.metric("Rank Stability vs. Baseline (Spearman ρ)", f"{rho:.4f}")
+            st.dataframe(sens_df[["ward_id", "HAI_rank", "custom_rank", "HAI_score_100", "HAI_custom"]].sort_values("custom_rank").head(10), height=220, width="stretch")
 
     with c_opt:
         st.subheader("📍 Top 10 MCLP Optimal Sites (15-Min Walk)")
