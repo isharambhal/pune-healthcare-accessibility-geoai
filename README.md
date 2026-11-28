@@ -2,8 +2,9 @@
 
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Streamlit](https://img.shields.io/badge/Streamlit-App-FF4B4B.svg)](https://streamlit.io/)
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://pune-healthcare-accessibility-geoai-xvwfmkdgdbbtg5ytbrbqrr.streamlit.app/)
 
+**🌐 Live Decision Support System:** [Open Interactive Web App](https://pune-healthcare-accessibility-geoai-xvwfmkdgdbbtg5ytbrbqrr.streamlit.app/)  
 **Author:** Isha Rambhal  
 **Research Area:** Pune Municipal Corporation (PMC), Maharashtra, India  
 **Study Boundary:** PMC 2025 Electoral Wards (41 Prabhags, ~479.94 km²)  
@@ -20,6 +21,21 @@ This MSc research project develops a reproducible **GeoAI and Spatial Network An
 3. **Multi-Criteria Healthcare Accessibility Index (HAI):** Combined weighted healthcare supply capacity per 10,000 residents with road network travel impedance.
 4. **Spatial Statistics & Hotspot Detection:** Applied Global Moran's I and Local Getis-Ord ($G_i^*$) statistics to detect statistically significant healthcare clusters and coldspots.
 5. **Interactive Decision Support System (DSS):** Built a Streamlit web application featuring interactive GIS choropleth maps, driving route inspection, priority ranking, and real-time "What-If" facility allocation simulation.
+
+---
+
+## 🔄 Methodology & Workflow
+
+```mermaid
+flowchart LR
+    A["Raw Spatial Data\n(PMC 2025 Wards, OSM,\nWorldPop 2025, Road Graph)"] --> B["Data Cleaning &\nDeduplication\n(1,221 Active Facilities)"]
+    A --> C["Road Network\nExtraction\n(41,350 Nodes, 94,351 Edges)"]
+    B --> D["Closest Facility\nNetwork Routing\n(Dijkstra Shortest Path)"]
+    C --> D
+    D --> E["Composite HAI &\nE2SFCA Modeling\n(Supply + Impedance)"]
+    E --> F["GeoAI Spatial Stats\n(Moran's I & Getis-Ord Gi*)"]
+    F --> G["Ward Prioritization &\nStreamlit DSS Web App"]
+```
 
 ---
 
