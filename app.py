@@ -1,9 +1,9 @@
 """Pune Municipal Corporation (PMC) - GeoAI Healthcare Accessibility Decision Support System (DSS).
 
-MSc Research Project Application
-Author: Isha Rambhal
-Design Theme: Modern Minimal Geospatial Dashboard (Soft Sage Green, Muted Teal, Warm Cream & Slate)
-Stack: Streamlit, GeoPandas, Folium, Plotly, OSMnx, PySAL/ESDA
+MSc Research Project by Isha Rambhal
+Design System: Modern Vibrant Geospatial Dashboard (Teal, Emerald, Aqua, Soft Blue & Coral)
+Features: 100m Population-Weighted Multimodal Analysis, MCLP Location Optimisation,
+          E2SFCA, Moran's I / Gi* Hotspots, What-If Simulator, & Gamified Explorer.
 """
 
 from pathlib import Path
@@ -17,113 +17,160 @@ import plotly.graph_objects as go
 import streamlit as st
 from streamlit_folium import st_folium
 
-# Page configuration
+# -------------------------------------------------------------
+# PAGE CONFIG & SESSION STATE (GAMIFICATION)
+# -------------------------------------------------------------
 st.set_page_config(
-    page_title="PMC Healthcare Accessibility GeoAI DSS",
+    page_title="PMC Healthcare GeoAI DSS",
     page_icon="🏥",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
-# Custom Styling (Soft Sage Green, Muted Teal, Warm Cream & Slate)
+if "explored_wards" not in st.session_state:
+    st.session_state.explored_wards = set()
+if "sim_runs" not in st.session_state:
+    st.session_state.sim_runs = 0
+if "quiz_best_score" not in st.session_state:
+    st.session_state.quiz_best_score = 0
+
+# -------------------------------------------------------------
+# MODERN RESPONSIVE CSS DESIGN SYSTEM
+# -------------------------------------------------------------
 st.markdown("""
 <style>
-    /* Main Background & Clean Typography */
+    /* Global Canvas & Typography */
     .stApp {
-        background-color: #FAFAF7;
-        color: #24333C;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background-color: #F8FAFC;
+        color: #0F172A;
+        font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    /* Sidebar Styling */
+    /* Sidebar */
     section[data-testid="stSidebar"] {
-        background-color: #F0F4F1 !important;
-        border-right: 1px solid #DCE4DE;
+        background: linear-gradient(180deg, #F0FDFA 0%, #ECFEFF 100%) !important;
+        border-right: 1px solid #CCFBF1;
     }
 
-    /* Metric Card Styling */
+    /* Hero Banner */
+    .hero-card {
+        background: linear-gradient(135deg, #0D9488 0%, #0891B2 55%, #10B981 100%);
+        color: #FFFFFF;
+        border-radius: 18px;
+        padding: 26px 30px;
+        margin-bottom: 22px;
+        box-shadow: 0 10px 25px rgba(13, 148, 136, 0.18);
+    }
+    .hero-title {
+        font-size: 1.9rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        margin-bottom: 6px;
+        color: #FFFFFF;
+    }
+    .hero-subtitle {
+        font-size: 1.02rem;
+        color: #E0F2FE;
+        margin-bottom: 0;
+        line-height: 1.5;
+    }
+
+    /* Metric Cards */
     div[data-testid="stMetric"] {
         background-color: #FFFFFF;
-        border: 1px solid #E1E8E4;
-        border-radius: 12px;
-        padding: 14px 18px;
-        box-shadow: 0 2px 8px rgba(42, 66, 54, 0.04);
+        border: 1px solid #E2E8F0;
+        border-top: 4px solid #0D9488;
+        border-radius: 14px;
+        padding: 14px 16px;
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
         transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
     div[data-testid="stMetric"]:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 14px rgba(42, 66, 54, 0.08);
+        transform: translateY(-3px);
+        box-shadow: 0 10px 20px rgba(13, 148, 136, 0.12);
     }
     div[data-testid="stMetric"] label {
-        color: #556B60 !important;
+        color: #475569 !important;
         font-weight: 600;
-        font-size: 0.85rem;
+        font-size: 0.84rem;
     }
     div[data-testid="stMetric"] div[data-testid="stMetricValue"] {
-        color: #2A4840 !important;
-        font-weight: 700;
-        font-size: 1.6rem;
+        color: #0F172A !important;
+        font-weight: 800;
+        font-size: 1.55rem;
     }
 
-    /* Custom Header Cards */
-    .hero-card {
-        background: linear-gradient(135deg, #E6EFE9 0%, #DCE8E2 100%);
-        border: 1px solid #C8DCD1;
+    /* Insight & Badge Cards */
+    .story-card {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
         border-radius: 14px;
-        padding: 22px 28px;
-        margin-bottom: 24px;
+        padding: 18px 20px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+        height: 100%;
     }
-    .hero-title {
-        color: #1F3830;
-        font-size: 1.85rem;
-        font-weight: 700;
-        margin-bottom: 6px;
+    .badge-card {
+        background: linear-gradient(135deg, #F0FDFA 0%, #E0F2FE 100%);
+        border: 1px solid #99F6E4;
+        border-radius: 14px;
+        padding: 14px 16px;
+        margin-bottom: 10px;
     }
-    .hero-subtitle {
-        color: #4A6357;
-        font-size: 1.05rem;
-        margin-bottom: 0px;
-    }
-
-    /* Section Cards */
-    .content-card {
-        background-color: #FFFFFF;
-        border: 1px solid #E2E8E4;
-        border-radius: 12px;
-        padding: 20px;
-        margin-bottom: 20px;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+    .badge-locked {
+        background: #F1F5F9;
+        border: 1px dashed #CBD5E1;
+        border-radius: 14px;
+        padding: 14px 16px;
+        margin-bottom: 10px;
+        opacity: 0.72;
     }
 
     /* Buttons */
     .stButton>button {
-        background-color: #4A7C82;
-        color: white;
-        border-radius: 8px;
+        background: linear-gradient(90deg, #0D9488 0%, #0891B2 100%);
+        color: #FFFFFF;
+        border-radius: 10px;
         border: none;
         padding: 8px 18px;
         font-weight: 600;
-        transition: background-color 0.2s ease;
+        transition: opacity 0.2s ease, transform 0.15s ease;
     }
     .stButton>button:hover {
-        background-color: #365C61;
-        color: white;
+        opacity: 0.92;
+        transform: translateY(-1px);
+        color: #FFFFFF;
     }
 
-    /* Map Responsive Sizing */
+    /* Responsive Maps & Mobile Tweaks */
     iframe {
         width: 100% !important;
-        border-radius: 12px;
-        border: 1px solid #DDE4E0;
+        border-radius: 14px;
+        border: 1px solid #CBD5E1;
+    }
+    @media (max-width: 768px) {
+        .hero-card { padding: 18px 18px; border-radius: 14px; }
+        .hero-title { font-size: 1.35rem; }
+        .hero-subtitle { font-size: 0.9rem; }
+        div[data-testid="stMetric"] { padding: 10px 12px; }
+        div[data-testid="stMetric"] div[data-testid="stMetricValue"] { font-size: 1.25rem; }
     }
 </style>
 """, unsafe_allow_html=True)
 
+# -------------------------------------------------------------
+# DATA PATHS & CACHED LOADER
+# -------------------------------------------------------------
 PROJECT_DIR = Path(__file__).resolve().parent
+ACC_DIR = PROJECT_DIR / "data/processed/accessibility"
 
-DATA_ACCESSIBILITY_GPKG = PROJECT_DIR / "data/processed/accessibility/ward_healthcare_accessibility_index.gpkg"
-DATA_ACCESSIBILITY_CSV = PROJECT_DIR / "data/processed/accessibility/ward_healthcare_accessibility_index.csv"
-DATA_2SFCA_CSV = PROJECT_DIR / "data/processed/accessibility/ward_2sfca_accessibility.csv"
+DATA_ACCESSIBILITY_GPKG = ACC_DIR / "ward_healthcare_accessibility_index.gpkg"
+DATA_ACCESSIBILITY_CSV = ACC_DIR / "ward_healthcare_accessibility_index.csv"
+DATA_2SFCA_CSV = ACC_DIR / "ward_2sfca_accessibility.csv"
+DATA_MULTIMODAL_WARD_CSV = ACC_DIR / "ward_multimodal_population_accessibility.csv"
+DATA_MULTIMODAL_THRESH_CSV = ACC_DIR / "city_multimodal_thresholds.csv"
+DATA_OPTIMAL_CSV = ACC_DIR / "optimal_facility_locations.csv"
+DATA_GRID500_CSV = ACC_DIR / "underserved_grid_500m.csv"
+
 DATA_ROUTES_GPKG = PROJECT_DIR / "data/processed/routing/ward_nearest_facility_routes.gpkg"
 DATA_FACILITIES_GPKG = PROJECT_DIR / "data/processed/healthcare/healthcare_inventory_clean.gpkg"
 DATA_ROUTING_CSV = PROJECT_DIR / "data/processed/routing/ward_healthcare_accessibility_distances.csv"
@@ -131,20 +178,18 @@ DATA_ROUTING_CSV = PROJECT_DIR / "data/processed/routing/ward_healthcare_accessi
 
 @st.cache_data
 def load_data():
-    """Load precomputed accessibility indices, E2SFCA scores, routes, and facility data."""
+    """Load precomputed accessibility indices, E2SFCA, multimodal, MCLP, routes, and facilities."""
     wards_gdf = gpd.read_file(DATA_ACCESSIBILITY_GPKG)
     table_df = pd.read_csv(DATA_ACCESSIBILITY_CSV)
     routes_gdf = gpd.read_file(DATA_ROUTES_GPKG)
     fac_gdf = gpd.read_file(DATA_FACILITIES_GPKG)
     fac_primary = fac_gdf[fac_gdf["is_primary_facility"]].copy()
 
-    # Defensive check: ensure nearest facility names are merged
     if DATA_ROUTING_CSV.exists() and "nearest_hospital_name" not in table_df.columns:
         r_df = pd.read_csv(DATA_ROUTING_CSV)
-        cols_to_merge = [c for c in ["ward_id", "nearest_hospital_name", "nearest_clinic_name"] if c in r_df.columns]
-        table_df = table_df.merge(r_df[cols_to_merge], on="ward_id", how="left")
+        cols = [c for c in ["ward_id", "nearest_hospital_name", "nearest_clinic_name"] if c in r_df.columns]
+        table_df = table_df.merge(r_df[cols], on="ward_id", how="left")
 
-    # Merge Enhanced 2SFCA (E2SFCA) scores if available
     if DATA_2SFCA_CSV.exists():
         e2_df = pd.read_csv(DATA_2SFCA_CSV)[
             ["ward_id", "e2sfca_all_per_10k", "e2sfca_hosp_per_10k", "e2sfca_score_100", "e2sfca_rank"]
@@ -152,223 +197,377 @@ def load_data():
         table_df = table_df.merge(e2_df, on="ward_id", how="left")
         wards_gdf = wards_gdf.merge(e2_df, on="ward_id", how="left")
 
-    return wards_gdf, table_df, routes_gdf, fac_primary
+    if DATA_MULTIMODAL_WARD_CSV.exists():
+        mm_df = pd.read_csv(DATA_MULTIMODAL_WARD_CSV)
+        table_df = table_df.merge(mm_df, on="ward_id", how="left")
+        wards_gdf = wards_gdf.merge(
+            mm_df[["ward_id", "pct_pop_within_15m_walk_hosp", "pct_pop_within_15m_walk_prim", "pop_beyond_15m_walk_prim"]],
+            on="ward_id",
+            how="left",
+        )
+
+    thresh_df = pd.read_csv(DATA_MULTIMODAL_THRESH_CSV) if DATA_MULTIMODAL_THRESH_CSV.exists() else pd.DataFrame()
+    opt_df = pd.read_csv(DATA_OPTIMAL_CSV) if DATA_OPTIMAL_CSV.exists() else pd.DataFrame()
+    grid500_df = pd.read_csv(DATA_GRID500_CSV) if DATA_GRID500_CSV.exists() else pd.DataFrame()
+
+    return wards_gdf, table_df, routes_gdf, fac_primary, thresh_df, opt_df, grid500_df
 
 
-# Load cached datasets
-wards_gdf, table_df, routes_gdf, fac_primary = load_data()
+wards_gdf, table_df, routes_gdf, fac_primary, thresh_df, opt_df, grid500_df = load_data()
 
-# Sidebar Navigation
+# Compute earned badges
+HOTSPOT_WARDS = set(table_df[table_df["spatial_cluster"].str.contains("Hotspot", na=False)]["ward_id"].astype(int))
+HIGH_PRIORITY_WARDS = set(table_df[table_df["priority_tier"] == "High Priority"]["ward_id"].astype(int))
+
+badges_status = [
+    ("🏙️ Core Investigator", "Inspect a central Hotspot ward", bool(st.session_state.explored_wards & HOTSPOT_WARDS)),
+    ("🌄 Equity Champion", "Inspect a High-Priority outer ward", bool(st.session_state.explored_wards & HIGH_PRIORITY_WARDS)),
+    ("🧭 City Explorer", "Explore 5 or more PMC wards", len(st.session_state.explored_wards) >= 5),
+    ("🧪 Urban Planner", "Run a What-If planning scenario", st.session_state.sim_runs >= 1),
+    ("🎓 GeoAI Scholar", "Score 4/5 or higher on the GeoAI Quiz", st.session_state.quiz_best_score >= 4),
+]
+earned_count = sum(1 for _, _, ok in badges_status if ok)
+
+# -------------------------------------------------------------
+# SIDEBAR NAVIGATION & EXPLORER PASSPORT
+# -------------------------------------------------------------
 with st.sidebar:
-    st.markdown("### 🏥 PMC GeoAI DSS")
-    st.markdown("*Urban Healthcare Accessibility*")
-    st.caption("Pune Municipal Corporation (2025 Extent)")
+    st.markdown("### 🏥 PMC Healthcare GeoAI")
+    st.caption("Pune Municipal Corporation • 2025 Wards")
     st.divider()
 
     page = st.radio(
-        "Navigation Menu",
+        "Explore Platform",
         [
-            "🏠 Overview & Dashboard",
-            "🗺️ Spatial Maps & Hotspots",
+            "🏠 Home & Overview",
+            "🗺️ Interactive Accessibility Maps",
+            "👥 Population & Multimodal Explorer",
+            "🚨 Underserved Areas & Optimisation",
             "🔍 Ward Explorer & Routing",
             "⚖️ Ward Comparison Matrix",
             "🏥 Healthcare Directory",
-            "📈 Inequality Analytics",
-            "📋 Municipal Priority Matrix",
-            "🧪 'What-If' Simulator",
-            "📖 Methodology & Research"
+            "📈 Equity & E2SFCA Analytics",
+            "🧪 What-If Planning Simulator",
+            "🎮 Gamified Explorer & Quiz",
+            "📖 Methodology & About",
         ],
-        index=0
+        index=0,
     )
 
     st.divider()
-    st.markdown("#### 📌 Key Project Metrics")
-    st.markdown(f"- **Wards:** `41 Electoral Prabhags`")
-    st.markdown(f"- **Area:** `479.94 km²`")
-    st.markdown(f"- **Population:** `{table_df['pop_area_weighted'].sum():,.0f}`")
-    st.markdown(f"- **Active Facilities:** `{len(fac_primary):,}`")
-    st.markdown(f"- **Moran's I:** `0.4661 (p = 0.001)`")
-    st.markdown(f"- **Network Routes:** `100% Solved`")
-    st.caption("Developed by Isha Rambhal | MSc Project")
+    st.markdown("#### 🧭 Explorer Passport")
+    explored_n = len(st.session_state.explored_wards)
+    st.progress(min(explored_n / 41.0, 1.0), text=f"{explored_n} / 41 Wards Explored")
+    st.caption(f"🏅 Badges Unlocked: **{earned_count} / {len(badges_status)}**")
+
+    st.divider()
+    st.markdown("#### 📌 Quick Study Facts")
+    st.markdown(
+        f"- **Wards:** `41 Prabhags (479.94 km²)`\n"
+        f"- **100m Grid Pop:** `3.07M (WorldPop 2025)`\n"
+        f"- **Primary Facilities:** `{len(fac_primary):,}`\n"
+        f"- **Moran's I:** `0.4661 (p = 0.001)`"
+    )
+    st.caption("MSc GeoAI Research • Isha Rambhal")
 
 
 # -------------------------------------------------------------
-# PAGE 1: OVERVIEW & DASHBOARD
+# 1. HOME & OVERVIEW
 # -------------------------------------------------------------
-if page == "🏠 Overview & Dashboard":
+if page == "🏠 Home & Overview":
     st.markdown("""
     <div class="hero-card">
-        <div class="hero-title">🏥 Pune Healthcare Accessibility Decision Support System</div>
-        <div class="hero-subtitle">GeoAI-Based Assessment of Spatial Disparities & Planning Prioritization for Pune Municipal Corporation (PMC)</div>
+        <div class="hero-title">🏥 Pune Healthcare Accessibility GeoAI</div>
+        <div class="hero-subtitle">
+            An interactive, population-weighted spatial Decision Support System (DSS) for Pune Municipal Corporation —
+            combining 100 m WorldPop grids, multimodal road-network routing, E2SFCA, and facility location optimisation.
+        </div>
     </div>
     """, unsafe_allow_html=True)
 
-    # Headline KPI Cards
     k1, k2, k3, k4, k5 = st.columns(5)
-    k1.metric("Electoral Wards", "41", "100% Evaluated")
-    k2.metric("Total Population", f"{table_df['pop_area_weighted'].sum():,.0f}", "WorldPop 2025")
-    k3.metric("Primary Facilities", f"{len(fac_primary):,}", "100% Deduplicated")
-    k4.metric("Avg Hospital Distance", f"{table_df['nearest_hospital_dist_km'].mean():.2f} km", "Road Network")
-    k5.metric("Spatial Clustering", "Moran's I: 0.47", "p < 0.001 (Clustered)")
+    k1.metric("Electoral Wards", "41", "2025 Boundary")
+    k2.metric("Population (100m Grid)", "3.07M", "50,390 Grid Cells")
+    k3.metric("Primary Facilities", f"{len(fac_primary):,}", "Deduplicated OSM")
+    k4.metric("15-Min Drive Coverage", "100.0%", "All Wards Reached")
+    k5.metric("15-Min Walk Gap (Hosp)", "30.8%", "945,861 Residents", delta_color="inverse")
 
     st.write("")
-    c_left, c_right = st.columns([1.1, 0.9])
+    c_left, c_right = st.columns([1.15, 0.85])
 
     with c_left:
-        st.markdown("### 📌 Executive Research Summary")
+        st.markdown("### 🌍 Why This Research Matters")
         st.markdown("""
-        This research provides a quantitative, spatial assessment of urban healthcare accessibility inequalities across the **41 newly delimited electoral wards of Pune Municipal Corporation (2025 boundary)**.
-        
-        Using **OpenStreetMap network topology**, **WorldPop high-resolution gridded population**, and **GeoAI spatial statistics**, this platform addresses key urban planning questions:
-        - **Where are healthcare facilities concentrated?** Dense historical core wards (Peths) vs. expansive peri-urban fringes.
-        - **How far must residents travel?** Shortest driving distances & travel times over 94,351 road edges.
-        - **Which wards need urgent intervention?** Identification of statistically significant coldspots and 14 high-priority underserved wards.
+        Urban healthcare looks accessible when measured only by car — **100% of Pune residents live within a 15-minute drive** of a hospital.
+        However, when evaluated across **50,390 WorldPop 100 m population cells** on the **walking street network (4.5 km/h)**:
+        - **945,861 residents (30.82%)** live **beyond a 15-minute walk** to the nearest hospital.
+        - **671,351 residents (21.87%)** live **beyond a 15-minute walk** to *any* primary care clinic or hospital.
+        - **10 optimal new primary care hubs** identified via **Maximal Covering Location Problem (MCLP)** can restore 15-minute pedestrian access to **132,511 underserved residents (+19.75%)**.
         """)
+        with st.expander("💡 GIS Concept: What is Spatial Accessibility?"):
+            st.write(
+                "Spatial accessibility measures how easily residents can reach healthcare facilities along real road networks, "
+                "balancing **supply** (clinics, hospitals), **demand** (population density), and **travel impedance** (driving or walking time)."
+            )
 
     with c_right:
-        st.markdown("### 🏥 Facility Distribution by Tier")
+        st.markdown("### 🏥 Facility Mix Across Pune")
         cat_counts = fac_primary["facility_category"].value_counts().reset_index()
         cat_counts.columns = ["Category", "Count"]
-
         fig_pie = px.pie(
             cat_counts.head(6),
             values="Count",
             names="Category",
-            hole=0.45,
-            color_discrete_sequence=["#4A7C82", "#7D9D8B", "#B5C99A", "#97A97C", "#87986A", "#CBD5C0"]
+            hole=0.48,
+            color_discrete_sequence=["#0D9488", "#10B981", "#06B6D4", "#38BDF8", "#F97316", "#94A3B8"],
         )
         fig_pie.update_layout(
             margin=dict(l=10, r=10, t=10, b=10),
-            height=260,
+            height=280,
             paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)"
+            plot_bgcolor="rgba(0,0,0,0)",
         )
         st.plotly_chart(fig_pie, width="stretch")
 
     st.divider()
-
-    # Three Quick Summary Cards
-    q1, q2, q3 = st.columns(3)
-    with q1:
-        st.markdown("#### 🌟 Top Accessible Hub")
-        st.info("**Ward 25 (Shivajinagar / Core):** Ranked #1 with an HAI score of `97.7 / 100`. Nearest hospital is only `0.11 km` away.")
-    with q2:
-        st.markdown("#### ⚠️ Most Underserved")
-        st.error("**Ward 40 & Ward 41 (Outer Ring):** Highest planning priority. Nearest hospital travel distance exceeds `3.4 km` with sparse clinic availability.")
-    with q3:
-        st.markdown("#### 🎯 Decision Support")
-        st.success("**14 High-Priority Wards** identified for immediate capital allocation of primary health centres and municipal dispensaries.")
+    s1, s2, s3 = st.columns(3)
+    with s1:
+        st.info("🌟 **Core Hub (Ward 25):** Highest Composite HAI (`97.7 / 100`) with dense central hospital & clinic clusters.")
+    with s2:
+        st.warning("🚶 **Pedestrian Gap:** Peripheral wards (e.g., Wards 41, 40, 33, 3, 1) carry the highest walking travel times.")
+    with s3:
+        st.success("🎯 **Actionable Planning:** 14 High-Priority wards & 10 MCLP candidate sites guide targeted municipal investment.")
 
 
 # -------------------------------------------------------------
-# PAGE 2: SPATIAL MAPS & HOTSPOTS
+# 2. INTERACTIVE ACCESSIBILITY MAPS
 # -------------------------------------------------------------
-elif page == "🗺️ Spatial Maps & Hotspots":
-    st.header("🗺️ Interactive Spatial Accessibility & Hotspot Analysis")
-    st.write(
-        "Explore spatial inequality across Pune. Toggle between the **Composite Healthcare Accessibility Index (HAI)**, "
-        "**Getis-Ord Gi* Spatial Hotspots**, and **Planning Priority Tiers**."
-    )
+elif page == "🗺️ Interactive Accessibility Maps":
+    st.header("🗺️ Interactive Pune Healthcare & Spatial Hotspot Maps")
+    st.write("Switch layers to explore composite accessibility, 30-minute E2SFCA catchment scores, pedestrian coverage, and Getis-Ord $G_i^*$ clusters.")
 
-    ctrl_col, map_col = st.columns([1, 3.2])
-
+    ctrl_col, map_col = st.columns([1, 3.1])
     with ctrl_col:
-        st.subheader("Map Layer Selection")
         map_theme = st.selectbox(
-            "Select Thematic Layer",
+            "Select Thematic Map Layer",
             [
                 "Composite Accessibility (HAI 0-100)",
                 "Enhanced 2SFCA (E2SFCA 0-100)",
+                "15-Min Walk Primary Care Coverage (%)",
                 "Getis-Ord Gi* Hotspots & Coldspots",
-                "Planning Priority Tiers"
-            ]
+                "Planning Priority Tiers",
+            ],
         )
+        show_facilities = st.checkbox("Overlay Healthcare Facilities", value=False)
+        show_routes = st.checkbox("Overlay Nearest Hospital Routes", value=False)
 
-        st.divider()
-        st.markdown("#### Overlays")
-        show_facilities = st.checkbox("Show Healthcare Facilities (Points)", value=False)
-        show_routes = st.checkbox("Show Nearest Hospital Routes (Lines)", value=False)
-
-        st.caption("ℹ️ Click any ward polygon on the map to view instant popups with detailed travel times and accessibility rankings.")
+        with st.expander("📖 Layer Guide"):
+            st.caption(
+                "- **HAI (0-100):** Combines per-capita facility supply and road-network proximity.\n"
+                "- **E2SFCA (0-100):** Accounts for cross-ward sharing within a 30-min Gaussian catchment.\n"
+                "- **Getis-Ord Gi*:** Identifies statistically significant high-access Hotspots and low-access Coldspots."
+            )
 
     with map_col:
-        pune_center = [18.5204, 73.8567]
-        m = folium.Map(location=pune_center, zoom_start=11, tiles="OpenStreetMap")
+        m = folium.Map(location=[18.5204, 73.8567], zoom_start=11, tiles="OpenStreetMap")
 
-        # Dynamic Color Logic
         if map_theme == "Composite Accessibility (HAI 0-100)":
-            def style_fn(feature):
-                s = feature["properties"]["HAI_score_100"]
-                c = "#2B83BA" if s >= 75 else "#ABDDA4" if s >= 55 else "#FDAE61" if s >= 35 else "#D7191C"
-                return {"fillColor": c, "color": "#333333", "weight": 1.2, "fillOpacity": 0.72}
-
+            def style_fn(f):
+                s = f["properties"]["HAI_score_100"]
+                c = "#0D9488" if s >= 75 else "#10B981" if s >= 55 else "#F59E0B" if s >= 35 else "#FB7185"
+                return {"fillColor": c, "color": "#1E293B", "weight": 1.2, "fillOpacity": 0.72}
         elif map_theme == "Enhanced 2SFCA (E2SFCA 0-100)":
-            def style_fn(feature):
-                s = feature["properties"].get("e2sfca_score_100", 0.0) or 0.0
-                c = "#2B83BA" if s >= 75 else "#ABDDA4" if s >= 55 else "#FDAE61" if s >= 35 else "#D7191C"
-                return {"fillColor": c, "color": "#333333", "weight": 1.2, "fillOpacity": 0.72}
-
+            def style_fn(f):
+                s = f["properties"].get("e2sfca_score_100", 0.0) or 0.0
+                c = "#0D9488" if s >= 75 else "#10B981" if s >= 55 else "#F59E0B" if s >= 35 else "#FB7185"
+                return {"fillColor": c, "color": "#1E293B", "weight": 1.2, "fillOpacity": 0.72}
+        elif map_theme == "15-Min Walk Primary Care Coverage (%)":
+            def style_fn(f):
+                s = f["properties"].get("pct_pop_within_15m_walk_prim", 0.0) or 0.0
+                c = "#0D9488" if s >= 90 else "#38BDF8" if s >= 70 else "#F59E0B" if s >= 50 else "#FB7185"
+                return {"fillColor": c, "color": "#1E293B", "weight": 1.2, "fillOpacity": 0.72}
         elif map_theme == "Getis-Ord Gi* Hotspots & Coldspots":
-            def style_fn(feature):
-                cl = feature["properties"]["spatial_cluster"]
-                c = "#D7191C" if "Hotspot" in cl else "#2B83BA" if "Coldspot" in cl else "#DCE2DE"
-                return {"fillColor": c, "color": "#333333", "weight": 1.2, "fillOpacity": 0.72}
-
-        else:  # Planning Priority Tiers
-            def style_fn(feature):
-                t = feature["properties"]["priority_tier"]
-                c = "#D7191C" if t == "High Priority" else "#FDAE61" if t == "Medium Priority" else "#2B83BA"
-                return {"fillColor": c, "color": "#333333", "weight": 1.2, "fillOpacity": 0.72}
+            def style_fn(f):
+                cl = f["properties"]["spatial_cluster"]
+                c = "#0D9488" if "Hotspot" in cl else "#FB7185" if "Coldspot" in cl else "#CBD5E1"
+                return {"fillColor": c, "color": "#1E293B", "weight": 1.2, "fillOpacity": 0.72}
+        else:
+            def style_fn(f):
+                t = f["properties"]["priority_tier"]
+                c = "#FB7185" if t == "High Priority" else "#F59E0B" if t == "Medium Priority" else "#10B981"
+                return {"fillColor": c, "color": "#1E293B", "weight": 1.2, "fillOpacity": 0.72}
 
         folium.GeoJson(
             wards_gdf,
-            name="PMC Wards",
+            name="PMC 2025 Wards",
             style_function=style_fn,
             tooltip=folium.GeoJsonTooltip(
-                fields=["ward_id", "HAI_score_100", "HAI_rank", "spatial_cluster", "priority_tier", "nearest_hospital_dist_km"],
-                aliases=["Ward ID:", "HAI Score (0-100):", "City Rank:", "Spatial Cluster:", "Priority Tier:", "Nearest Hospital (km):"],
-                localize=True
-            )
+                fields=["ward_id", "HAI_score_100", "e2sfca_score_100", "pct_pop_within_15m_walk_prim", "spatial_cluster", "priority_tier"],
+                aliases=["Ward:", "HAI Score:", "E2SFCA Score:", "15m Walk Primary (%):", "Cluster:", "Priority:"],
+                localize=True,
+            ),
         ).add_to(m)
 
-        # Route Overlay
         if show_routes:
-            hosp_routes = routes_gdf[routes_gdf["target_type"] == "hospital"]
             folium.GeoJson(
-                hosp_routes,
+                routes_gdf[routes_gdf["target_type"] == "hospital"],
                 name="Hospital Routes",
-                style_function=lambda x: {"color": "#D7191C", "weight": 2.5, "opacity": 0.8}
+                style_function=lambda x: {"color": "#F97316", "weight": 2.5, "opacity": 0.85},
             ).add_to(m)
 
-        # Facilities Overlay
         if show_facilities:
-            marker_cluster = plugins.MarkerCluster(name="Healthcare Sites").add_to(m)
-            for _, r in fac_primary.head(300).iterrows():
-                col = "#D7191C" if r["facility_category"] == "hospital" else "#4A7C82"
+            cluster = plugins.MarkerCluster(name="Healthcare Facilities").add_to(m)
+            for _, r in fac_primary.head(350).iterrows():
+                col = "#F97316" if r["facility_category"] == "hospital" else "#0D9488"
                 folium.CircleMarker(
                     location=[r["representative_lat"], r["representative_lon"]],
                     radius=4,
                     color=col,
                     fill=True,
-                    fill_opacity=0.8,
-                    popup=f"<b>{r['display_name']}</b><br>Type: {r['facility_category']}"
-                ).add_to(marker_cluster)
+                    fill_opacity=0.85,
+                    popup=f"<b>{r['display_name']}</b><br>{r['facility_category']}",
+                ).add_to(cluster)
 
         folium.LayerControl().add_to(m)
-        st_folium(m, width="100%", height=560)
+        st_folium(m, width="100%", height=550)
 
 
 # -------------------------------------------------------------
-# PAGE 3: WARD EXPLORER & ROUTING
+# 3. POPULATION & MULTIMODAL EXPLORER
+# -------------------------------------------------------------
+elif page == "👥 Population & Multimodal Explorer":
+    st.header("👥 Population Density & Multimodal Accessibility (100 m Grid)")
+    st.write(
+        "Comparing **Driving** (OSM road speeds) vs. **Walking (4.5 km/h)** across **50,390 populated 100 m WorldPop cells** (`3,069,126` residents)."
+    )
+
+    if thresh_df.empty:
+        st.warning("Multimodal threshold data not found.")
+    else:
+        c1, c2, c3, c4 = st.columns(4)
+        w15_h = thresh_df[(thresh_df["mode"] == "Walking (4.5 km/h)") & (thresh_df["target"] == "Hospital") & (thresh_df["threshold_min"] == 15)].iloc[0]
+        w15_p = thresh_df[(thresh_df["mode"] == "Walking (4.5 km/h)") & (thresh_df["target"] == "Primary Care (Hospital/Clinic)") & (thresh_df["threshold_min"] == 15)].iloc[0]
+        c1.metric("15-Min Drive (Hospital)", "100.0%", "Universal Vehicle Access")
+        c2.metric("15-Min Walk (Hospital)", f"{w15_h['pct_within']:.1f}%", f"{w15_h['pop_beyond']:,.0f} beyond 15m")
+        c3.metric("15-Min Walk (Primary Care)", f"{w15_p['pct_within']:.1f}%", f"{w15_p['pop_beyond']:,.0f} beyond 15m")
+        c4.metric("Evaluated 100m Cells", "50,390", "WorldPop 2025")
+
+        st.divider()
+        col_a, col_b = st.columns(2)
+
+        with col_a:
+            st.subheader("📈 Population Coverage by Travel-Time Threshold")
+            thresh_df["Series"] = thresh_df["mode"] + " → " + thresh_df["target"]
+            fig_cov = px.line(
+                thresh_df,
+                x="threshold_min",
+                y="pct_within",
+                color="Series",
+                markers=True,
+                color_discrete_sequence=["#0D9488", "#06B6D4", "#F97316", "#FB7185"],
+                labels={"threshold_min": "Travel Time Threshold (Minutes)", "pct_within": "% of PMC Population Covered"},
+            )
+            fig_cov.update_layout(height=400, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+            st.plotly_chart(fig_cov, width="stretch")
+
+        with col_b:
+            st.subheader("🚶 Ward Population Beyond 15-Min Walk (Primary Care)")
+            if "pop_beyond_15m_walk_prim" in table_df.columns:
+                top_beyond = table_df.sort_values("pop_beyond_15m_walk_prim", ascending=False).head(15).copy()
+                top_beyond["Ward"] = "Ward " + top_beyond["ward_id"].astype(str)
+                fig_b = px.bar(
+                    top_beyond,
+                    x="pop_beyond_15m_walk_prim",
+                    y="Ward",
+                    orientation="h",
+                    color="priority_tier",
+                    color_discrete_map={"High Priority": "#FB7185", "Medium Priority": "#F59E0B", "Low Priority": "#10B981"},
+                    labels={"pop_beyond_15m_walk_prim": "Residents >15 Min Walk", "Ward": ""},
+                )
+                fig_b.update_layout(height=400, yaxis=dict(autorange="reversed"), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+                st.plotly_chart(fig_b, width="stretch")
+
+
+# -------------------------------------------------------------
+# 4. UNDERSERVED AREAS & LOCATION OPTIMISATION
+# -------------------------------------------------------------
+elif page == "🚨 Underserved Areas & Optimisation":
+    st.header("🚨 Underserved Areas & Healthcare Location Optimisation (MCLP)")
+    st.write(
+        "Using the **Maximal Covering Location Problem (MCLP)** on the walking street network, "
+        "we identify the **Top 10 optimal sites** for new primary healthcare facilities to cover residents currently >15 minutes walk away."
+    )
+
+    if opt_df.empty or grid500_df.empty:
+        st.warning("Optimisation outputs not found.")
+    else:
+        o1, o2, o3 = st.columns(3)
+        o1.metric("Total Underserved (>15m Walk)", "670,998", "21,337 grid cells")
+        o2.metric("Optimal Sites Identified", f"{len(opt_df)}", "Greedy MCLP")
+        o3.metric("Population Newly Covered", f"{opt_df['cumulative_covered_pop'].iloc[-1]:,.0f}", f"{opt_df['pct_underserved_recovered'].iloc[-1]:.2f}% recovered")
+
+        m_col, c_col = st.columns([1.3, 1])
+        with m_col:
+            st.subheader("🗺️ Underserved 500 m Hotspots & Top 10 Optimal Sites")
+            m_opt = folium.Map(location=[18.5204, 73.8567], zoom_start=11, tiles="OpenStreetMap")
+
+            folium.GeoJson(
+                wards_gdf,
+                name="PMC Wards",
+                style_function=lambda x: {"fillColor": "#E2E8F0", "color": "#475569", "weight": 1, "fillOpacity": 0.2},
+            ).add_to(m_opt)
+
+            for _, g in grid500_df.head(250).iterrows():
+                folium.CircleMarker(
+                    location=[g["lat"], g["lon"]],
+                    radius=max(3, min(10, g["underserved_pop"] / 600)),
+                    color="#FB7185",
+                    fill=True,
+                    fill_opacity=0.45,
+                    tooltip=f"Ward {int(g['ward_id'])}: {g['underserved_pop']:,.0f} residents >15m walk",
+                ).add_to(m_opt)
+
+            for _, s in opt_df.iterrows():
+                folium.Marker(
+                    location=[s["lat"], s["lon"]],
+                    icon=folium.Icon(color="green", icon="plus", prefix="fa"),
+                    tooltip=f"Rank #{int(s['site_rank'])} Optimal Site (Ward {int(s['ward_id'])}) — Covers +{s['newly_covered_pop']:,.0f} residents",
+                ).add_to(m_opt)
+
+            st_folium(m_opt, width="100%", height=480)
+
+        with c_col:
+            st.subheader("📈 Cumulative Coverage Gain")
+            fig_gain = px.area(
+                opt_df,
+                x="site_rank",
+                y="cumulative_covered_pop",
+                markers=True,
+                color_discrete_sequence=["#0D9488"],
+                labels={"site_rank": "Number of New Facilities Built", "cumulative_covered_pop": "Newly Covered Residents"},
+            )
+            fig_gain.update_layout(height=250, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+            st.plotly_chart(fig_gain, width="stretch")
+
+            st.dataframe(
+                opt_df[["site_rank", "ward_id", "newly_covered_pop", "pct_underserved_recovered"]],
+                height=230,
+                width="stretch",
+            )
+
+
+# -------------------------------------------------------------
+# 5. WARD EXPLORER & ROUTING
 # -------------------------------------------------------------
 elif page == "🔍 Ward Explorer & Routing":
-    st.header("🔍 Ward-Level Deep Dive & Route Visualization")
+    st.header("🔍 Ward-Level Deep Dive & Route Explorer")
 
     selected_ward_id = st.selectbox(
-        "Select Ward to Inspect",
+        "Select Ward to Inspect (adds to your Explorer Passport!)",
         options=sorted(table_df["ward_id"].unique()),
-        format_func=lambda x: f"Ward {x} (Rank #{table_df.loc[table_df['ward_id'] == x, 'HAI_rank'].values[0]} | Priority: {table_df.loc[table_df['ward_id'] == x, 'priority_tier'].values[0]})"
+        format_func=lambda x: f"Ward {x} (Rank #{int(table_df.loc[table_df['ward_id'] == x, 'HAI_rank'].values[0])} | {table_df.loc[table_df['ward_id'] == x, 'priority_tier'].values[0]})",
     )
+    st.session_state.explored_wards.add(int(selected_ward_id))
 
     w_row = table_df[table_df["ward_id"] == selected_ward_id].iloc[0]
     w_geom = wards_gdf[wards_gdf["ward_id"] == selected_ward_id].iloc[0].geometry
@@ -376,262 +575,125 @@ elif page == "🔍 Ward Explorer & Routing":
     w_facs = fac_primary[fac_primary["ward_id"] == selected_ward_id]
 
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Accessibility Score (HAI)", f"{w_row['HAI_score_100']:.1f} / 100", f"Rank #{int(w_row['HAI_rank'])}")
-    c2.metric("Planning Priority Tier", w_row["priority_tier"], f"Score: {w_row['planning_priority_score']:.1f}")
-    c3.metric("Ward Population", f"{w_row['pop_area_weighted']:,.0f}", f"Density: {w_row['density_per_km2']:,.0f}/km²")
-    c4.metric("Spatial Hotspot Status", w_row["spatial_cluster"])
+    c1.metric("HAI Score", f"{w_row['HAI_score_100']:.1f} / 100", f"Rank #{int(w_row['HAI_rank'])}")
+    c2.metric("E2SFCA Score", f"{w_row.get('e2sfca_score_100', 0.0):.1f} / 100", f"Rank #{int(w_row.get('e2sfca_rank', 0))}")
+    c3.metric("15-Min Walk (Primary)", f"{w_row.get('pct_pop_within_15m_walk_prim', 0.0):.1f}%", f"{w_row.get('pop_beyond_15m_walk_prim', 0.0):,.0f} beyond 15m")
+    c4.metric("Priority Tier", w_row["priority_tier"], w_row["spatial_cluster"])
 
-    st.write("")
-    col_d, col_m = st.columns([1, 1.1])
-
+    col_d, col_m = st.columns([1, 1.15])
     with col_d:
-        st.subheader("🏥 Local Healthcare Profile")
+        st.subheader("🏥 Local Supply & Road Network Routing")
         st.markdown(f"""
-        - **Total Active Facilities in Ward:** `{int(w_row['count_total_facilities'])}` sites
-          - **Hospitals:** `{int(w_row['count_hospitals'])}`
-          - **Primary Clinics / Doctors:** `{int(w_row['count_clinics'])}`
-          - **Support Services (Pharmacies/Labs):** `{int(w_row['count_support_services'])}`
-        - **Facilities per 10,000 residents:** `{w_row['facilities_per_10k']:.2f}` (City avg: `4.63`)
-        
-        #### 🚗 Closest Facility Road Network Routing:
-        - **Nearest Hospital:** `{w_row.get('nearest_hospital_name', 'Identified Hospital')}`
-          - Driving Distance: **`{w_row.get('nearest_hospital_dist_km', 0.0):.2f} km`**
-          - Travel Time: **`{w_row.get('nearest_hospital_time_min', 0.0):.1f} min`**
-        - **Nearest Clinic:** `{w_row.get('nearest_clinic_name', 'Identified Clinic')}`
-          - Driving Distance: **`{w_row.get('nearest_clinic_dist_km', 0.0):.2f} km`**
-          - Travel Time: **`{w_row.get('nearest_clinic_time_min', 0.0):.1f} min`**
+        - **Population (WorldPop):** `{w_row['pop_area_weighted']:,.0f}` (`{w_row['density_per_km2']:,.0f}/km²`)
+        - **Active Facilities in Ward:** `{int(w_row['count_total_facilities'])}` (`{int(w_row['count_hospitals'])}` hospitals, `{int(w_row['count_clinics'])}` clinics)
+        - **Nearest Hospital:** `{w_row.get('nearest_hospital_name', 'N/A')}` (`{w_row.get('nearest_hospital_dist_km', 0):.2f} km`, `{w_row.get('nearest_hospital_time_min', 0):.1f} min` drive)
+        - **Nearest Clinic:** `{w_row.get('nearest_clinic_name', 'N/A')}` (`{w_row.get('nearest_clinic_dist_km', 0):.2f} km`, `{w_row.get('nearest_clinic_time_min', 0):.1f} min` drive)
+        - **Pop-Weighted Mean Walk to Hospital:** `{w_row.get('pop_w_mean_walk_hosp_min', 0):.1f} min`
         """)
 
     with col_m:
-        st.subheader("🗺️ Ward Boundary & Nearest Driving Routes")
         centroid = w_geom.centroid
         m_ward = folium.Map(location=[centroid.y, centroid.x], zoom_start=13, tiles="OpenStreetMap")
-
-        folium.GeoJson(
-            w_geom,
-            name="Ward Boundary",
-            style_function=lambda x: {"color": "#24333C", "weight": 2.5, "fillColor": "#7D9D8B", "fillOpacity": 0.25}
-        ).add_to(m_ward)
-
+        folium.GeoJson(w_geom, style_function=lambda x: {"color": "#0F172A", "weight": 2.5, "fillColor": "#0D9488", "fillOpacity": 0.22}).add_to(m_ward)
         for _, rt in w_routes.iterrows():
-            c = "#D7191C" if rt["target_type"] == "hospital" else "#4A7C82"
-            folium.GeoJson(
-                rt.geometry,
-                tooltip=f"Route to {rt['target_type'].title()}: {rt['facility_name']} ({rt['distance_km']} km)",
-                style_function=lambda x, col=c: {"color": col, "weight": 4.5, "opacity": 0.9}
-            ).add_to(m_ward)
-
+            c = "#F97316" if rt["target_type"] == "hospital" else "#0D9488"
+            folium.GeoJson(rt.geometry, tooltip=f"{rt['facility_name']} ({rt['distance_km']} km)", style_function=lambda x, col=c: {"color": col, "weight": 4.5, "opacity": 0.9}).add_to(m_ward)
         for _, fc in w_facs.iterrows():
-            folium.CircleMarker(
-                location=[fc["representative_lat"], fc["representative_lon"]],
-                radius=5,
-                color="#D7191C" if fc["facility_category"] == "hospital" else "#4A7C82",
-                fill=True,
-                fill_opacity=0.9,
-                tooltip=f"{fc['display_name']} ({fc['facility_category']})"
-            ).add_to(m_ward)
-
-        st_folium(m_ward, width="100%", height=400)
+            folium.CircleMarker(location=[fc["representative_lat"], fc["representative_lon"]], radius=5, color="#0891B2", fill=True, fill_opacity=0.9, tooltip=fc["display_name"]).add_to(m_ward)
+        st_folium(m_ward, width="100%", height=380)
 
 
 # -------------------------------------------------------------
-# PAGE 4: WARD COMPARISON MATRIX
+# 6. WARD COMPARISON MATRIX
 # -------------------------------------------------------------
 elif page == "⚖️ Ward Comparison Matrix":
     st.header("⚖️ Multi-Ward Comparative Analysis")
-    st.write(
-        "Compare 2 to 4 wards side-by-side across key demographics, healthcare supply, and road network travel times."
-    )
-
-    selected_wards = st.multiselect(
-        "Select Wards to Compare",
-        options=sorted(table_df["ward_id"].unique()),
-        default=[25, 40, 12, 41]
-    )
+    selected_wards = st.multiselect("Select 2 to 4 Wards", options=sorted(table_df["ward_id"].unique()), default=[25, 40, 12, 41])
 
     if len(selected_wards) < 2:
-        st.warning("Please select at least 2 wards to view comparison.")
+        st.warning("Select at least 2 wards to compare.")
     else:
         comp_df = table_df[table_df["ward_id"].isin(selected_wards)].copy()
-
-        # Side-by-side metric columns
         cols = st.columns(len(selected_wards))
         for idx, wid in enumerate(selected_wards):
             row = comp_df[comp_df["ward_id"] == wid].iloc[0]
             with cols[idx]:
                 st.markdown(f"### Ward {wid}")
                 st.metric("HAI Score", f"{row['HAI_score_100']:.1f}", f"Rank #{int(row['HAI_rank'])}")
-                st.metric("Priority Tier", row["priority_tier"])
-                st.metric("Population", f"{row['pop_area_weighted']:,.0f}")
+                st.metric("15m Walk (Prim)", f"{row.get('pct_pop_within_15m_walk_prim', 0):.1f}%")
                 st.metric("Hospital Dist", f"{row['nearest_hospital_dist_km']:.2f} km")
-                st.metric("Clinics Count", f"{int(row['count_clinics'])}")
 
-        st.divider()
-
-        # Comparative Bar Charts
-        st.subheader("📊 Comparative Radar / Bar Comparison")
-        comp_metrics = comp_df[["ward_id", "HAI_score_100", "supply_per_10k", "nearest_hospital_dist_km", "nearest_clinic_dist_km"]].copy()
-        comp_metrics["ward_label"] = comp_metrics["ward_id"].apply(lambda x: f"Ward {x}")
-
+        comp_df["Ward"] = "Ward " + comp_df["ward_id"].astype(str)
         fig_bar = px.bar(
-            comp_metrics,
-            x="ward_label",
-            y=["HAI_score_100", "supply_per_10k"],
+            comp_df,
+            x="Ward",
+            y=["HAI_score_100", "e2sfca_score_100", "pct_pop_within_15m_walk_prim"],
             barmode="group",
-            title="Healthcare Accessibility Index vs. Supply Ratio",
-            color_discrete_sequence=["#4A7C82", "#7D9D8B"]
+            color_discrete_sequence=["#0D9488", "#06B6D4", "#10B981"],
+            title="HAI vs. E2SFCA vs. 15-Min Walk Primary Coverage (%)",
         )
         fig_bar.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
         st.plotly_chart(fig_bar, width="stretch")
 
 
 # -------------------------------------------------------------
-# PAGE 5: HEALTHCARE DIRECTORY
+# 7. HEALTHCARE DIRECTORY
 # -------------------------------------------------------------
 elif page == "🏥 Healthcare Directory":
-    st.header("🏥 Healthcare Facilities Directory")
-    st.write("Browse and filter all **1,221 verified primary healthcare facilities** across Pune Municipal Corporation.")
+    st.header("🏥 Pune Healthcare Facilities Directory")
+    f1, f2, f3 = st.columns(3)
+    with f1:
+        cat_filter = st.multiselect("Facility Category", options=sorted(fac_primary["facility_category"].dropna().unique()), default=["hospital", "clinic"])
+    with f2:
+        ward_filter = st.selectbox("Ward", options=["All Wards"] + sorted(fac_primary["ward_id"].dropna().unique().astype(int).tolist()))
+    with f3:
+        search_q = st.text_input("Search Name", placeholder="e.g. Sassoon, Sahyadri, Clinic...")
 
-    f_col1, f_col2, f_col3 = st.columns(3)
-    with f_col1:
-        cat_filter = st.multiselect(
-            "Filter by Facility Category",
-            options=sorted(fac_primary["facility_category"].dropna().unique()),
-            default=["hospital", "clinic"]
-        )
-    with f_col2:
-        ward_filter = st.selectbox(
-            "Filter by Ward",
-            options=["All Wards"] + sorted(fac_primary["ward_id"].dropna().unique().astype(int).tolist())
-        )
-    with f_col3:
-        search_query = st.text_input("Search by Name", placeholder="e.g. Sassoon, Apollo, Clinic...")
-
-    filtered_fac = fac_primary.copy()
+    filtered = fac_primary.copy()
     if cat_filter:
-        filtered_fac = filtered_fac[filtered_fac["facility_category"].isin(cat_filter)]
+        filtered = filtered[filtered["facility_category"].isin(cat_filter)]
     if ward_filter != "All Wards":
-        filtered_fac = filtered_fac[filtered_fac["ward_id"] == ward_filter]
-    if search_query:
-        filtered_fac = filtered_fac[filtered_fac["display_name"].str.contains(search_query, case=False, na=False)]
+        filtered = filtered[filtered["ward_id"] == ward_filter]
+    if search_q:
+        filtered = filtered[filtered["display_name"].str.contains(search_q, case=False, na=False)]
 
-    st.write(f"Showing **{len(filtered_fac)}** matching facilities:")
-
-    # Map of filtered facilities
+    st.write(f"Showing **{len(filtered)}** matching facilities:")
     m_dir = folium.Map(location=[18.5204, 73.8567], zoom_start=11, tiles="OpenStreetMap")
-    cluster = plugins.MarkerCluster(name="Filtered Facilities").add_to(m_dir)
-
-    for _, r in filtered_fac.head(400).iterrows():
-        col = "#D7191C" if r["facility_category"] == "hospital" else "#4A7C82"
+    cl = plugins.MarkerCluster().add_to(m_dir)
+    for _, r in filtered.head(400).iterrows():
         folium.CircleMarker(
             location=[r["representative_lat"], r["representative_lon"]],
             radius=4.5,
-            color=col,
+            color="#F97316" if r["facility_category"] == "hospital" else "#0D9488",
             fill=True,
             fill_opacity=0.85,
-            tooltip=f"<b>{r['display_name']}</b><br>Type: {r['facility_category']}<br>Ward: {r['ward_id']}"
-        ).add_to(cluster)
+            tooltip=f"{r['display_name']} ({r['facility_category']})",
+        ).add_to(cl)
+    st_folium(m_dir, width="100%", height=400)
 
-    st_folium(m_dir, width="100%", height=420)
-
-    # Table View
-    cols_to_show = ["display_name", "facility_category", "ward_id", "representative_lat", "representative_lon", "source_key"]
-    st.dataframe(filtered_fac[cols_to_show].rename(columns={
-        "display_name": "Facility Name",
-        "facility_category": "Category",
-        "ward_id": "Ward ID",
-        "representative_lat": "Latitude",
-        "representative_lon": "Longitude"
-    }), height=350, width="stretch")
-
-    csv_data = filtered_fac[cols_to_show].to_csv(index=False).encode("utf-8")
-    st.download_button("📥 Download Filtered Facilities (CSV)", data=csv_data, file_name="pune_filtered_healthcare.csv", mime="text/csv")
+    cols_show = ["display_name", "facility_category", "ward_id", "representative_lat", "representative_lon", "source_key"]
+    st.dataframe(filtered[cols_show], height=330, width="stretch")
 
 
 # -------------------------------------------------------------
-# PAGE 6: INEQUALITY ANALYTICS
+# 8. EQUITY & E2SFCA ANALYTICS
 # -------------------------------------------------------------
-elif page == "📈 Inequality Analytics":
-    st.header("📈 Spatial Inequality & Population Analytics")
-    st.write("Quantitative assessment of healthcare distribution equality across Pune Municipal Corporation.")
+elif page == "📈 Equity & E2SFCA Analytics":
+    st.header("📈 Spatial Equity, E2SFCA & Priority Matrix")
+    t1, t2, t3, t4 = st.tabs(["📉 Lorenz Curve", "🔬 E2SFCA vs. HAI", "📊 41-Ward Ranking", "📋 Priority Matrix"])
 
-    tab_lorenz, tab_scatter, tab_rank, tab_e2sfca = st.tabs([
-        "📉 Lorenz Inequality Curve",
-        "🔍 Distance vs. Population",
-        "📊 Full 41-Ward Ranking",
-        "🔬 E2SFCA vs. HAI Comparison"
-    ])
+    with t1:
+        lor = table_df.sort_values("facilities_per_10k").copy()
+        lor["cum_pop"] = lor["pop_area_weighted"].cumsum() / lor["pop_area_weighted"].sum()
+        lor["cum_fac"] = lor["count_total_facilities"].cumsum() / lor["count_total_facilities"].sum()
+        fig_l = go.Figure()
+        fig_l.add_trace(go.Scatter(x=[0, 1], y=[0, 1], mode="lines", name="Equality Line", line=dict(dash="dash", color="#94A3B8")))
+        fig_l.add_trace(go.Scatter(x=lor["cum_pop"], y=lor["cum_fac"], mode="lines+markers", name="Pune Distribution", line=dict(color="#0D9488", width=3)))
+        fig_l.update_layout(height=420, xaxis_title="Cumulative Population", yaxis_title="Cumulative Facilities", paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+        st.plotly_chart(fig_l, width="stretch")
 
-    with tab_lorenz:
-        st.subheader("Lorenz Curve of Healthcare Distribution")
-        st.markdown(
-            "The Lorenz curve plots cumulative population against cumulative healthcare facilities. "
-            "The further the curve bows away from the 45° equality diagonal, the greater the spatial inequality."
-        )
-
-        lorenz_df = table_df.sort_values("facilities_per_10k").copy()
-        lorenz_df["cum_pop"] = lorenz_df["pop_area_weighted"].cumsum() / lorenz_df["pop_area_weighted"].sum()
-        lorenz_df["cum_fac"] = lorenz_df["count_total_facilities"].cumsum() / lorenz_df["count_total_facilities"].sum()
-
-        fig_lor = go.Figure()
-        fig_lor.add_trace(go.Scatter(x=[0, 1], y=[0, 1], mode="lines", name="Perfect Equality Line", line=dict(dash="dash", color="#7D9D8B")))
-        fig_lor.add_trace(go.Scatter(x=lorenz_df["cum_pop"], y=lorenz_df["cum_fac"], mode="lines+markers", name="Pune Healthcare Distribution", line=dict(color="#4A7C82", width=3)))
-
-        fig_lor.update_layout(
-            xaxis_title="Cumulative Share of Population",
-            yaxis_title="Cumulative Share of Healthcare Facilities",
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-            height=450
-        )
-        st.plotly_chart(fig_lor, width="stretch")
-
-    with tab_scatter:
-        st.subheader("Driving Distance to Hospital vs. Population Density")
-        fig_scat = px.scatter(
-            table_df,
-            x="density_per_km2",
-            y="nearest_hospital_dist_km",
-            size="pop_area_weighted",
-            color="priority_tier",
-            hover_name="ward_id",
-            hover_data=["HAI_score_100", "spatial_cluster"],
-            color_discrete_map={"High Priority": "#D7191C", "Medium Priority": "#FDAE61", "Low Priority": "#4A7C82"},
-            title="Hospital Network Distance vs. Ward Population Density"
-        )
-        fig_scat.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", height=480)
-        st.plotly_chart(fig_scat, width="stretch")
-
-    with tab_rank:
-        st.subheader("Complete 41-Ward Healthcare Accessibility Ranking (HAI)")
-        rank_df = table_df.sort_values("HAI_score_100", ascending=True).copy()
-        rank_df["ward_label"] = "Ward " + rank_df["ward_id"].astype(str)
-        rank_fig = px.bar(
-            rank_df,
-            x="HAI_score_100",
-            y="ward_label",
-            orientation="h",
-            color="priority_tier",
-            color_discrete_map={"High Priority": "#D7191C", "Medium Priority": "#FDAE61", "Low Priority": "#4A7C82"},
-            labels={"HAI_score_100": "Healthcare Accessibility Index (0-100)", "ward_label": "Ward"}
-        )
-        rank_fig.update_layout(height=850, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
-        st.plotly_chart(rank_fig, width="stretch")
-
-    with tab_e2sfca:
-        st.subheader("Enhanced Two-Step Floating Catchment Area (E2SFCA) vs. HAI")
-        if "e2sfca_score_100" not in table_df.columns:
-            st.warning("E2SFCA dataset not found. Run `src/analysis/compute_2sfca_accessibility.py` first.")
-        else:
-            st.markdown(
-                "E2SFCA models **cross-boundary healthcare sharing** within a **30-minute road-network catchment** "
-                "using Gaussian distance decay, accounting for both facility supply and competing ward demand."
-            )
-            e1, e2, e3 = st.columns(3)
-            e1.metric("Pearson Correlation (r)", f"{table_df['HAI_score_100'].corr(table_df['e2sfca_score_100']):.4f}", "p < 0.0001")
-            e2.metric("Spearman Rank (ρ)", f"{table_df['HAI_score_100'].corr(table_df['e2sfca_score_100'], method='spearman'):.4f}", "Strong Agreement")
-            e3.metric("Catchment Threshold", "30 min", "Gaussian Road Decay")
-
+    with t2:
+        if "e2sfca_score_100" in table_df.columns:
             fig_e2 = px.scatter(
                 table_df,
                 x="HAI_score_100",
@@ -639,156 +701,129 @@ elif page == "📈 Inequality Analytics":
                 color="priority_tier",
                 size="pop_area_weighted",
                 hover_name="ward_id",
-                hover_data=["HAI_rank", "e2sfca_rank", "e2sfca_all_per_10k"],
-                color_discrete_map={"High Priority": "#D7191C", "Medium Priority": "#FDAE61", "Low Priority": "#4A7C82"},
-                labels={
-                    "HAI_score_100": "Composite HAI Score (0-100)",
-                    "e2sfca_score_100": "E2SFCA Score (0-100)"
-                },
-                title="HAI vs. E2SFCA Accessibility Scores Across 41 PMC Wards"
+                color_discrete_map={"High Priority": "#FB7185", "Medium Priority": "#F59E0B", "Low Priority": "#10B981"},
+                title=f"HAI vs. E2SFCA (Pearson r = {table_df['HAI_score_100'].corr(table_df['e2sfca_score_100']):.4f})",
             )
-            fig_e2.add_shape(type="line", x0=0, y0=0, x1=100, y1=100, line=dict(dash="dash", color="#7D9D8B"))
-            fig_e2.update_layout(height=480, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+            fig_e2.add_shape(type="line", x0=0, y0=0, x1=100, y1=100, line=dict(dash="dash", color="#94A3B8"))
+            fig_e2.update_layout(height=450, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
             st.plotly_chart(fig_e2, width="stretch")
 
-            comp_e2 = table_df[[
-                "ward_id", "priority_tier", "HAI_score_100", "HAI_rank",
-                "e2sfca_score_100", "e2sfca_rank", "e2sfca_all_per_10k", "e2sfca_hosp_per_10k"
-            ]].copy()
-            comp_e2["rank_shift (HAI - E2SFCA)"] = comp_e2["HAI_rank"] - comp_e2["e2sfca_rank"]
-            st.dataframe(comp_e2.sort_values("e2sfca_rank"), height=380, width="stretch")
+    with t3:
+        rdf = table_df.sort_values("HAI_score_100", ascending=True).copy()
+        rdf["Ward"] = "Ward " + rdf["ward_id"].astype(str)
+        fig_r = px.bar(rdf, x="HAI_score_100", y="Ward", orientation="h", color="priority_tier", color_discrete_map={"High Priority": "#FB7185", "Medium Priority": "#F59E0B", "Low Priority": "#10B981"})
+        fig_r.update_layout(height=820, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+        st.plotly_chart(fig_r, width="stretch")
+
+    with t4:
+        p_cols = ["ward_id", "priority_tier", "planning_priority_score", "HAI_score_100", "e2sfca_score_100", "pct_pop_within_15m_walk_prim", "nearest_hospital_dist_km", "pop_area_weighted"]
+        avail_cols = [c for c in p_cols if c in table_df.columns]
+        st.dataframe(table_df[avail_cols].sort_values("planning_priority_score", ascending=False), height=500, width="stretch")
 
 
 # -------------------------------------------------------------
-# PAGE 7: MUNICIPAL PRIORITY MATRIX
+# 9. WHAT-IF PLANNING SIMULATOR
 # -------------------------------------------------------------
-elif page == "📋 Municipal Priority Matrix":
-    st.header("📋 Municipal Healthcare Planning Priority Matrix")
-    st.write(
-        "Decision support ranking of all 41 wards. Wards are prioritized based on low accessibility scores, "
-        "remote network travel distances, and coldspot cluster classification."
-    )
+elif page == "🧪 What-If Planning Simulator":
+    st.header("🧪 Interactive What-If Planning Simulator")
+    st.write("Test adding new public clinics or hospitals in any ward — or apply one of the **Top 10 MCLP Optimal Sites** — to see before/after accessibility.")
 
-    filter_tier = st.multiselect(
-        "Filter by Priority Tier",
-        ["High Priority", "Medium Priority", "Low Priority"],
-        default=["High Priority", "Medium Priority", "Low Priority"]
-    )
-
-    filtered_df = table_df[table_df["priority_tier"].isin(filter_tier)].sort_values("planning_priority_score", ascending=False)
-
-    display_cols = [
-        "ward_id", "priority_tier", "planning_priority_score",
-        "HAI_score_100", "HAI_rank", "spatial_cluster",
-        "count_total_facilities", "facilities_per_10k",
-        "nearest_hospital_dist_km", "nearest_clinic_dist_km",
-        "pop_area_weighted", "area_km2"
-    ]
-
-    st.dataframe(
-        filtered_df[display_cols].style.background_gradient(subset=["planning_priority_score"], cmap="Reds")
-                                      .background_gradient(subset=["HAI_score_100"], cmap="Greens"),
-        height=520,
-        width="stretch"
-    )
-
-    csv_bytes = filtered_df.to_csv(index=False).encode("utf-8")
-    st.download_button(
-        "📥 Download Municipal Priority Matrix (CSV)",
-        data=csv_bytes,
-        file_name="pmc_healthcare_planning_priority_matrix.csv",
-        mime="text/csv"
-    )
-
-
-# -------------------------------------------------------------
-# PAGE 8: 'WHAT-IF' SIMULATOR
-# -------------------------------------------------------------
-elif page == "🧪 'What-If' Simulator":
-    st.header("🧪 Scenario Planning: 'What-If' Facility Allocation")
-    st.write(
-        "Simulate the spatial impact of allocating new public health facilities in underserved wards. "
-        "The model recalculates the per-capita supply ratio and accessibility score in real time."
-    )
-
-    sc_col1, sc_col2 = st.columns([1, 1.8])
-
-    with sc_col1:
-        st.subheader("Simulation Parameters")
+    c1, c2 = st.columns([1, 1.6])
+    with c1:
         target_ward = st.selectbox(
-            "Select Target Ward for Intervention",
+            "Target Ward",
             options=table_df.sort_values("planning_priority_score", ascending=False)["ward_id"].values,
-            format_func=lambda x: f"Ward {x} ({table_df.loc[table_df['ward_id'] == x, 'priority_tier'].values[0]})"
+            format_func=lambda x: f"Ward {x} ({table_df.loc[table_df['ward_id'] == x, 'priority_tier'].values[0]})",
         )
+        fac_type = st.radio("Facility Type", ["Primary Health Centre / Clinic (Tier 1)", "Community Hospital (Tier 2)"])
+        num_fac = st.slider("Facilities to Add", 1, 5, 1)
+        if st.button("🚀 Run Scenario Simulation"):
+            st.session_state.sim_runs += 1
 
-        facility_type = st.radio(
-            "New Facility Type to Allocate",
-            ["Primary Health Centre / Clinic (Tier 1)", "Community Hospital (Tier 2)"]
-        )
-
-        num_facilities = st.slider("Number of Facilities to Add", min_value=1, max_value=5, value=1)
-        simulate_btn = st.button("Run Simulation", type="primary")
-
-    with sc_col2:
-        current_row = table_df[table_df["ward_id"] == target_ward].iloc[0]
-
-        added_weight = (1.5 if "Hospital" in facility_type else 1.0) * num_facilities
-        pop = current_row["pop_area_weighted"]
-        old_supply_per_10k = current_row["supply_per_10k"]
-        new_supply_per_10k = old_supply_per_10k + (added_weight / pop) * 10000.0
-
+    with c2:
+        row = table_df[table_df["ward_id"] == target_ward].iloc[0]
+        added_w = (1.5 if "Hospital" in fac_type else 1.0) * num_fac
+        old_sup = row["supply_per_10k"]
+        new_sup = old_sup + (added_w / row["pop_area_weighted"]) * 10000.0
         min_s, max_s = table_df["supply_per_10k"].min(), table_df["supply_per_10k"].max()
-        new_supply_score = 100.0 * (new_supply_per_10k - min_s) / (max_s - min_s)
-        old_hai = current_row["HAI_score_100"]
-        new_hai = 0.5 * new_supply_score + 0.5 * current_row["proximity_score_100"]
-        diff = new_hai - old_hai
+        new_sup_score = 100.0 * (new_sup - min_s) / (max_s - min_s)
+        old_hai = row["HAI_score_100"]
+        new_hai = 0.5 * new_sup_score + 0.5 * row["proximity_score_100"]
 
-        st.subheader(f"Simulation Results for Ward {target_ward}")
         m1, m2, m3 = st.columns(3)
-        m1.metric("Current HAI Score", f"{old_hai:.2f}")
-        m2.metric("Simulated HAI Score", f"{new_hai:.2f}", f"+{diff:.2f} pts")
-        m3.metric("Supply per 10k", f"{new_supply_per_10k:.2f}", f"+{(new_supply_per_10k - old_supply_per_10k):.2f}")
+        m1.metric("Before HAI", f"{old_hai:.2f}")
+        m2.metric("After HAI", f"{new_hai:.2f}", f"+{new_hai - old_hai:.2f} pts")
+        m3.metric("Supply / 10k", f"{new_sup:.2f}", f"+{new_sup - old_sup:.2f}")
 
-        st.success(
-            f"✅ Allocating **{num_facilities} {facility_type}** in **Ward {target_ward}** improves "
-            f"accessibility by **+{diff:.2f} points**, elevating supply from **{old_supply_per_10k:.2f}** to "
-            f"**{new_supply_per_10k:.2f}** facilities per 10,000 residents."
-        )
+        if not opt_df.empty and target_ward in opt_df["ward_id"].values:
+            opt_match = opt_df[opt_df["ward_id"] == target_ward].iloc[0]
+            st.info(
+                f"📍 **MCLP Optimisation Bonus:** Ward {target_ward} contains **Optimal Site #{int(opt_match['site_rank'])}**, "
+                f"capable of bringing **+{opt_match['newly_covered_pop']:,.0f} residents** within a 15-minute walk!"
+            )
 
 
 # -------------------------------------------------------------
-# PAGE 9: METHODOLOGY & RESEARCH
+# 10. GAMIFIED EXPLORER & QUIZ
+# -------------------------------------------------------------
+elif page == "🎮 Gamified Explorer & Quiz":
+    st.header("🎮 Pune Healthcare Explorer & GeoAI Challenge")
+    st.write("Learn spatial accessibility concepts, unlock achievement badges, and explore all 41 wards.")
+
+    st.subheader("🏅 Your Achievement Badges")
+    b_cols = st.columns(len(badges_status))
+    for i, (title, desc, unlocked) in enumerate(badges_status):
+        with b_cols[i]:
+            cls = "badge-card" if unlocked else "badge-locked"
+            status_txt = "✅ Unlocked" if unlocked else "🔒 Locked"
+            st.markdown(f'<div class="{cls}"><b>{title}</b><br><small>{desc}</small><br><b>{status_txt}</b></div>', unsafe_allow_html=True)
+
+    st.divider()
+    st.subheader("🎓 5-Question GeoAI & Urban Health Quiz")
+    q1 = st.radio("1. Which travel mode reveals that 30.8% of Pune residents lack 15-minute hospital access?", ["Driving (Free-Flow)", "Walking (4.5 km/h)"])
+    q2 = st.radio("2. What does a positive Getis-Ord Gi* z-score (Hotspot) indicate?", ["Statistically significant clustering of high accessibility", "Random facility placement"])
+    q3 = st.radio("3. Why does Ward 7 rank #2 in E2SFCA despite fewer internal clinics?", ["Cross-boundary catchment sharing with adjacent central wards", "Larger land area"])
+    q4 = st.radio("4. What problem does MCLP (Maximal Covering Location Problem) solve?", ["Maximizing newly covered underserved population per facility", "Sorting hospital names alphabetically"])
+    q5 = st.radio("5. Roughly how many underserved residents do the Top 10 MCLP sites bring within a 15-min walk?", ["~132,500 residents (19.8% of underserved)", "~5,000 residents"])
+
+    if st.button("✅ Check Quiz Answers"):
+        score = sum([
+            q1 == "Walking (4.5 km/h)",
+            q2 == "Statistically significant clustering of high accessibility",
+            q3 == "Cross-boundary catchment sharing with adjacent central wards",
+            q4 == "Maximizing newly covered underserved population per facility",
+            q5 == "~132,500 residents (19.8% of underserved)",
+        ])
+        st.session_state.quiz_best_score = max(st.session_state.quiz_best_score, score)
+        if score >= 4:
+            st.balloons()
+            st.success(f"🎉 Score: **{score} / 5**! You unlocked the **🎓 GeoAI Scholar** badge!")
+        else:
+            st.info(f"Score: **{score} / 5** — review the hints in the Methodology & Multimodal pages and try again!")
+
+
+# -------------------------------------------------------------
+# 11. METHODOLOGY & ABOUT
 # -------------------------------------------------------------
 else:
-    st.header("📖 Research Methodology & Scientific Framework")
+    st.header("📖 Methodology, Data Sources & About")
     st.markdown("""
-    ### 1. Research Background & Project Details
+    ### 1. Research Framework
     - **Title:** GeoAI-Based Assessment of Urban Healthcare Accessibility and Decision Support System for Pune Municipal Corporation Using GIS and Network Analysis.
-    - **Study Area:** Pune Municipal Corporation (PMC), Maharashtra, India.
-    - **Primary Delimitation:** PMC 2025 Electoral Wards (41 Prabhags, 479.94 km²).
+    - **Author:** Isha Rambhal (MSc Research Project).
+    - **Primary Boundary:** PMC 2025 Electoral Wards (41 Prabhags, 479.94 km²).
 
-    ### 2. Multi-Criteria Formulae
-    - **Supply Capacity Dimension ($SCS$):**
-      $$SCS_w = \\frac{1.0 \\times N_{\\text{clinic}} + 1.5 \\times N_{\\text{hospital}} + 0.5 \\times N_{\\text{support}}}{\\text{Population}_w} \\times 10{,}000$$
-    
-    - **Network Proximity Dimension ($NPS$):**
-      Inverted network driving distances along Pune's drive network (41,350 nodes, 94,351 edges):
-      $$NPS_w = 0.5 \\times \\text{Prox}_{\\text{hosp}, w} + 0.5 \\times \\text{Prox}_{\\text{clinic}, w}$$
-    
-    - **Composite Healthcare Accessibility Index ($HAI$):**
-      $$HAI_{100, w} = 0.5 \\times SCS_w + 0.5 \\times NPS_w$$
-      Scaled to historical benchmark city mean $\\overline{HAI} = 4.06$.
+    ### 2. Analytical Methods
+    - **100 m Population-Weighted Multimodal Routing:** Evaluates **50,390 WorldPop 2025 cells** along directed driving and undirected walking (`4.5 km/h`) road networks (`41,350` nodes, `94,351` edges).
+    - **Enhanced 2SFCA (E2SFCA):** 30-minute Gaussian road-network catchment ($r = 0.7141, \\rho = 0.7382$ vs. HAI).
+    - **Maximal Covering Location Problem (MCLP):** Greedy road-network optimisation identifying the Top 10 optimal sites for new primary care centres.
+    - **Spatial Statistics:** Global Moran's I (`0.4661`, $p = 0.0010$) and Local Getis-Ord $G_i^*$ (7 Hotspots, 12 Coldspots).
 
-    ### 3. Spatial Statistics & Catchment Modeling
-    - **Enhanced 2SFCA (E2SFCA):** Models cross-boundary supply-to-demand ratios within a 30-minute road-network catchment using Gaussian distance decay ($r = 0.7141, \\rho = 0.7382$ vs. HAI).
-    - **Global Moran's I:** `0.4661` ($z = 4.29, p = 0.0010$). Proves statistically significant spatial clustering across PMC.
-    - **Local Getis-Ord $G_i^*$:** Identifies 7 Hotspot wards ($p < 0.05$) in central Pune and 12 Coldspot wards in the outer ring.
-
-    ### 4. Data Lineage & Attribution
-    - **Boundaries:** OpenCity Pune Electoral Wards 2025.
-    - **Road Network & Facilities:** OpenStreetMap contributors (ODbL).
-    - **Population:** WorldPop 2025 India (100m resolution).
+    ### 3. Data Sources & Attribution
+    - **Boundaries:** OpenCity PMC 2025 Electoral Wards.
+    - **Population:** WorldPop India 2025 (100 m gridded population).
+    - **Road Network & Facilities:** © OpenStreetMap contributors (ODbL).
     """)
 
 st.divider()
-st.caption("Developed by Isha Rambhal | MSc Project | Pune Municipal Corporation Healthcare GeoAI")
+st.caption("PMC Healthcare Accessibility GeoAI DSS • Designed for Desktop, Tablet & Mobile")

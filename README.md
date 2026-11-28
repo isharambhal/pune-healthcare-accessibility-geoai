@@ -51,6 +51,9 @@ flowchart LR
 | **Statistically Significant Hotspots ($G_i^*$)** | 7 Wards (e.g. Wards 24, 25, 26, 27) | $p < 0.05$ (Central Urban Core) |
 | **Statistically Significant Coldspots ($G_i^*$)** | 12 Wards (e.g. Wards 40, 4, 38, 41, 3) | $p < 0.10$ (Peripheral / Outer Ring) |
 | **High Planning Priority Wards** | 14 Wards | Urgent candidates for new public health facilities |
+| **100m Grid Multimodal Gap (15-min Walk)** | **30.82% (945,861)** beyond hospital walk | vs. **100%** within 15-min drive (`50,390` WorldPop cells) |
+| **Enhanced 2SFCA (30-min Catchment)** | Pearson $r = 0.7141$, $\rho = 0.7382$ vs. HAI | Captures cross-boundary ward sharing |
+| **MCLP Optimal New Facilities (Top 10)** | **+132,511 residents** newly covered | Recovers **19.75%** of underserved >15m walk pop |
 
 ---
 
@@ -71,8 +74,11 @@ pune-healthcare-accessibility-geoai-1/
 ├── docs/                                    # Methodology and boundary decision records
 └── src/
     ├── analysis/
-    │   ├── compute_ward_healthcare_routing.py          # Closest facility shortest path routing
-    │   └── compute_healthcare_accessibility_index.py   # HAI index, Moran's I, and Gi* hotspots
+    │   ├── compute_ward_healthcare_routing.py              # Closest facility shortest path routing
+    │   ├── compute_healthcare_accessibility_index.py       # HAI index, Moran's I, and Gi* hotspots
+    │   ├── compute_2sfca_accessibility.py                  # Enhanced 2SFCA (30-min Gaussian catchment)
+    │   ├── compute_population_multimodal_accessibility.py  # 100m WorldPop walking vs. driving routing
+    │   └── optimize_healthcare_locations.py                # MCLP Top 10 optimal facility locations
     └── data/
         ├── build_clean_healthcare_inventory.py         # Inventory classification and deduplication
         └── create_clean_road_network.py                # Graph extraction of primary connected network
