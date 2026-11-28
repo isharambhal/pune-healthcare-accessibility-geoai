@@ -374,7 +374,7 @@ def render_animated_kpis():
       }
     </script>
     """
-    components.html(html, height=115)
+    st.html(html)
 
 
 # =============================================================
