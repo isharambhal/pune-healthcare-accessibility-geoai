@@ -83,6 +83,10 @@ st.markdown("""
 
     .stApp {
         background-color: var(--cream);
+        background-image:
+            radial-gradient(at 8% 4%, rgba(167, 243, 208, 0.28) 0px, transparent 45%),
+            radial-gradient(at 92% 6%, rgba(224, 242, 254, 0.48) 0px, transparent 45%),
+            radial-gradient(at 50% 96%, rgba(107, 144, 128, 0.10) 0px, transparent 50%);
         color: var(--ink);
         font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
     }
@@ -92,20 +96,47 @@ st.markdown("""
         letter-spacing: -0.02em;
     }
 
+    /* Glassmorphic Floating Navbar Container */
+    .glass-nav-wrap {
+        position: sticky;
+        top: 0.5rem;
+        z-index: 999;
+        background: rgba(255, 255, 255, 0.72);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid rgba(15, 76, 92, 0.12);
+        border-radius: 16px;
+        padding: 8px 14px;
+        margin-bottom: 16px;
+        box-shadow: 0 8px 24px rgba(15, 76, 92, 0.08);
+    }
+
     section[data-testid="stSidebar"] {
-        background: linear-gradient(180deg, #EFF6F5 0%, #E0F2FE 100%) !important;
+        background: linear-gradient(180deg, rgba(239, 246, 245, 0.95) 0%, rgba(224, 242, 254, 0.95) 100%) !important;
         border-right: 1px solid #CBE4E0;
     }
 
-    /* Hero Card */
+    /* Hero Card with Subtle GeoAI Grid Overlay */
     .hero-card {
-        background: linear-gradient(135deg, #0F4C5C 0%, #1B6B7B 52%, #6B9080 100%);
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(135deg, #0F4C5C 0%, #1B6B7B 48%, #2A9D8F 100%);
         color: #FFFFFF;
-        border-radius: 20px;
-        padding: 30px 34px;
+        border-radius: 22px;
+        padding: 32px 36px;
         margin-bottom: 18px;
-        box-shadow: 0 14px 32px rgba(15, 76, 92, 0.16);
+        box-shadow: 0 18px 38px rgba(15, 76, 92, 0.20);
         animation: fadeInUp 0.55s ease-out both;
+    }
+    .hero-card::after {
+        content: "18.5204° N  •  73.8567° E  •  GEOAI URBAN ENGINE";
+        position: absolute;
+        right: 24px;
+        bottom: 16px;
+        font-size: 0.70rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        color: rgba(209, 250, 229, 0.55);
     }
     .hero-pill {
         display: inline-block;
@@ -161,13 +192,24 @@ st.markdown("""
     }
 
     .info-card {
-        background: #FFFFFF;
-        border: 1px solid #E2E8F0;
+        background: rgba(255, 255, 255, 0.78);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.85);
         border-radius: 18px;
         padding: 20px 22px;
-        box-shadow: 0 6px 18px rgba(15, 76, 92, 0.05);
-        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        box-shadow: 0 8px 24px rgba(15, 76, 92, 0.06);
+        transition: transform 0.22s ease, box-shadow 0.22s ease;
         animation: fadeInUp 0.55s ease-out both;
+    }
+    .empty-state {
+        background: rgba(255, 255, 255, 0.82);
+        backdrop-filter: blur(10px);
+        border: 1px dashed #6B9080;
+        border-radius: 18px;
+        padding: 32px 24px;
+        text-align: center;
+        margin: 16px 0;
     }
     .info-card:hover {
         transform: translateY(-2px);
@@ -322,6 +364,22 @@ with st.sidebar:
     st.caption("MSc GeoAI Research • Isha Rambhal")
 
 
+# -------------------------------------------------------------
+# FLOATING GLASSMORPHIC TOP NAVBAR
+# -------------------------------------------------------------
+st.markdown('<div class="glass-nav-wrap">', unsafe_allow_html=True)
+nav_cols = st.columns(len(NAV_PAGES))
+SHORT_LABELS = ["🏠 Home", "🗺️ Ward Map", "🏥 Explorer", "📊 Dashboard", "🎮 Gamified", "🧪 Simulator", "📖 About"]
+for idx, (col, full_name, short_lbl) in enumerate(zip(nav_cols, NAV_PAGES, SHORT_LABELS)):
+    with col:
+        btn_type = "primary" if st.session_state.nav_page == full_name else "secondary"
+        if st.button(short_lbl, key=f"top_nav_{idx}", type=btn_type, width="stretch"):
+            st.session_state.nav_page = full_name
+            st.rerun()
+st.markdown('</div>', unsafe_allow_html=True)
+selected_nav = st.session_state.nav_page
+
+
 def render_animated_kpis():
     """Render lightweight HTML/JS count-up KPI cards with reduced-motion fallback."""
     html = """
@@ -374,7 +432,7 @@ def render_animated_kpis():
       }
     </script>
     """
-    st.html(html)
+    components.html(html, height=130)
 
 
 # =============================================================
@@ -394,10 +452,18 @@ if selected_nav == "🏠 Home":
 
     render_animated_kpis()
 
-    col_cta, col_gap = st.columns([1.2, 2.8])
-    with col_cta:
-        if st.button("🗺️ Explore Pune Interactive Map →"):
+    q1, q2, q3, _ = st.columns([1.2, 1.1, 1.1, 1.0])
+    with q1:
+        if st.button("🗺️ Explore Pune Map →", type="primary"):
             st.session_state.nav_page = "🗺️ Interactive Ward Map"
+            st.rerun()
+    with q2:
+        if st.button("🧪 Launch Simulator"):
+            st.session_state.nav_page = "🧪 Planning Simulator"
+            st.rerun()
+    with q3:
+        if st.button("🎮 Take GeoAI Quiz"):
+            st.session_state.nav_page = "🎮 Explore Pune (Gamified)"
             st.rerun()
 
     st.write("")
@@ -462,7 +528,18 @@ if selected_nav == "🏠 Home":
 # =============================================================
 elif selected_nav == "🗺️ Interactive Ward Map":
     st.header("🗺️ Interactive Ward Accessibility & Network Map")
-    st.write("Click any ward on the map or pick one below to inspect its local healthcare profile and unlock Explorer Passport progress.")
+    st.write("Click any ward on the map or use quick actions below to inspect its local healthcare profile and unlock Explorer Passport progress.")
+
+    qa1, qa2, qa3, _ = st.columns([1.1, 1.2, 1.0, 1.7])
+    with qa1:
+        if st.button("🌟 Top Hub (Ward 25)"):
+            st.session_state.selected_ward_map = 25
+    with qa2:
+        if st.button("⚠️ High Priority (Ward 40)"):
+            st.session_state.selected_ward_map = 40
+    with qa3:
+        if st.button("📍 MCLP #1 (Ward 41)"):
+            st.session_state.selected_ward_map = 41
 
     ctrl_col, map_col = st.columns([1, 2.9])
 
@@ -616,23 +693,30 @@ elif selected_nav == "🏥 Healthcare Explorer":
     if search_q:
         filtered = filtered[filtered["display_name"].str.contains(search_q, case=False, na=False)]
 
-    st.caption(f"Displaying **{len(filtered):,}** matching facilities (map renders up to 450 clustered markers for mobile speed).")
-    m_dir = folium.Map(location=[18.5204, 73.8567], zoom_start=11, tiles="OpenStreetMap")
-    cl = plugins.MarkerCluster().add_to(m_dir)
-    for _, r in filtered.head(450).iterrows():
-        folium.CircleMarker(
-            location=[r["representative_lat"], r["representative_lon"]],
-            radius=4.5,
-            color="#F97316" if r["facility_category"] == "hospital" else "#0F4C5C",
-            fill=True,
-            fill_opacity=0.85,
-            tooltip=f"<b>{r['display_name']}</b><br>{r['facility_category']} • Ward {int(r['ward_id'])}",
-        ).add_to(cl)
-    st_folium(m_dir, width="100%", height=410)
+    if filtered.empty:
+        st.markdown(
+            '<div class="empty-state"><h3>🔍 No matching healthcare facilities found</h3>'
+            '<p>Try clearing your search term or selecting additional facility categories.</p></div>',
+            unsafe_allow_html=True,
+        )
+    else:
+        st.caption(f"Displaying **{len(filtered):,}** matching facilities (map renders up to 450 clustered markers for mobile speed).")
+        m_dir = folium.Map(location=[18.5204, 73.8567], zoom_start=11, tiles="OpenStreetMap")
+        cl = plugins.MarkerCluster().add_to(m_dir)
+        for _, r in filtered.head(450).iterrows():
+            folium.CircleMarker(
+                location=[r["representative_lat"], r["representative_lon"]],
+                radius=4.5,
+                color="#F97316" if r["facility_category"] == "hospital" else "#0F4C5C",
+                fill=True,
+                fill_opacity=0.85,
+                tooltip=f"<b>{r['display_name']}</b><br>{r['facility_category']} • Ward {int(r['ward_id'])}",
+            ).add_to(cl)
+        st_folium(m_dir, width="100%", height=410)
 
-    cols_show = ["display_name", "facility_category", "ward_id", "representative_lat", "representative_lon", "source_key"]
-    st.dataframe(filtered[cols_show], height=330, width="stretch")
-    st.download_button("📥 Download Filtered Facilities (CSV)", data=filtered[cols_show].to_csv(index=False).encode("utf-8"), file_name="pune_healthcare_filtered.csv", mime="text/csv")
+        cols_show = ["display_name", "facility_category", "ward_id", "representative_lat", "representative_lon", "source_key"]
+        st.dataframe(filtered[cols_show], height=330, width="stretch")
+        st.download_button("📥 Download Filtered Facilities (CSV)", data=filtered[cols_show].to_csv(index=False).encode("utf-8"), file_name="pune_healthcare_filtered.csv", mime="text/csv")
 
 
 # =============================================================
